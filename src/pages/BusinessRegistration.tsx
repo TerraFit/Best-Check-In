@@ -335,7 +335,7 @@ export default function BusinessRegistration() {
   };
 
   // Validate Phase 1 (UPDATED to include establishmentType)
-  const validatePhase1 = (): boolean => {
+  const validatePhase1 = (emailValue = businessData.email, confirmEmailValue = businessData.confirmEmail): boolean => {
     if (!businessData.legalName) {
       alert(t('error_required', { field: t('login_legal_name') }));
       return false;
@@ -364,11 +364,13 @@ export default function BusinessRegistration() {
       alert(t('reg_region_required', { region: regionLabel }));
       return false;
     }
-    if (!businessData.email) {
+    if (!emailValue.trim()) {
       alert(t('error_invalid_email'));
       return false;
     }
-    if (businessData.email !== businessData.confirmEmail) {
+    // Compare the live, normalized email values. Browser autofill/password
+    // managers can update an input without synchronizing React state.
+    if (emailValue.trim().toLowerCase() !== confirmEmailValue.trim().toLowerCase()) {
       alert(t('error_passwords_mismatch'));
       return false;
     }
@@ -415,9 +417,20 @@ export default function BusinessRegistration() {
   };
 
   // Phase 1 Submit
-  const handlePhase1Submit = (e: React.FormEvent) => {
+  const handlePhase1Submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (validatePhase1()) {
+
+    // Read the submitted values directly so autofill cannot leave React state stale.
+    const formData = new FormData(e.currentTarget);
+    const emailValue = String(formData.get('businessEmail') ?? businessData.email).trim();
+    const confirmEmailValue = String(formData.get('businessConfirmEmail') ?? businessData.confirmEmail).trim();
+
+    if (validatePhase1(emailValue, confirmEmailValue)) {
+      setBusinessData((current) => ({
+        ...current,
+        email: emailValue,
+        confirmEmail: confirmEmailValue
+      }));
       setPhase(2);
       setTimeout(() => {
         document.getElementById('registration-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -952,8 +965,8 @@ export default function BusinessRegistration() {
 
                 <h3 className="text-lg font-semibold text-white mt-6 mb-4 border-b border-stone-700 pb-2">{t('login_contact_information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" value={businessData.email} onChange={(e) => setBusinessData({ ...businessData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" value={businessData.confirmEmail} onChange={(e) => setBusinessData({ ...businessData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" name="businessEmail" autoComplete="email" value={businessData.email} onChange={(e) => setBusinessData({ ...businessData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" name="businessConfirmEmail" autoComplete="off" value={businessData.confirmEmail} onChange={(e) => setBusinessData({ ...businessData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_fixed_phone')}</label><input type="tel" value={businessData.fixedPhone} onChange={(e) => setBusinessData({ ...businessData, fixedPhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_mobile_phone')} *</label><input type="tel" value={businessData.mobilePhone} onChange={(e) => setBusinessData({ ...businessData, mobilePhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div className="md:col-span-2"><label className="block text-sm font-medium text-stone-300 mb-1">{t('reg_website_url')}</label><input type="url" value={businessData.website} onChange={(e) => setBusinessData({ ...businessData, website: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" placeholder="https://example.com" /></div>
