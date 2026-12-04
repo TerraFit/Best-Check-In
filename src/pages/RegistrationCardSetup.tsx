@@ -35,6 +35,7 @@ export default function RegistrationCardSetup() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [awaitingPeachConfirmation, setAwaitingPeachConfirmation] = useState(false);
 
   const verifyWithServer = async () => {
     const maxChecks = 15;
@@ -217,14 +218,20 @@ export default function RegistrationCardSetup() {
         redirect: 'if_required'
       });
       if (result?.error) throw new Error(result.error.message || 'Card validation was not completed.');
-      if (result?.paymentIntent?.status === 'succeeded') {
-        setStatus('Card validated. Verifying the recurring mandate…');
-        await verifyWithServer();
-      } else if (result?.paymentIntent?.status) {
-        setStatus('Your card details have been submitted. Please wait while Peach confirms the mandate; do not validate the card again.');
-        await verifyWithServer();
-      } else {
-        setStatus('Complete any additional bank verification requested by your bank. You will return here automatically.');
+
+      // The SDK may resolve without returning a paymentIntent object even when
+      // Peach has completed the card validation. The server-side Peach lookup
+      // is authoritative, so reconcile every error-free result before asking
+      // the shopper to take another action.
+      setStatus('Card details submitted. Verifying the card and recurring mandate with Peach…');
+      const verification = await verifyWithServer();
+      if (!verification.verified) {
+        setAwaitingPeachConfirmation(true);
+        setStatus(
+          verification.peachStatus
+            ? `Peach reports “${verification.peachStatus}”. We are still checking the result. Do not submit your card again; check the status shortly.`
+            : 'Peach has not yet confirmed the result. Do not submit your card again; check the status shortly.'
+        );
       }
     } catch (err) {
       const sdkMessage = err instanceof Error ? err.message : 'Card validation could not be completed.';
@@ -272,7 +279,12 @@ export default function RegistrationCardSetup() {
     setSubmitting(true);
     try {
       const result = await verifyWithServer();
-      if (!result.verified && result.retryable) await startNewOrResumeSession();
+      if (!result.verified && result.retryable) {
+        setAwaitingPeachConfirmation(false);
+        await startNewOrResumeSession();
+      } else if (!result.verified) {
+        setAwaitingPeachConfirmation(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not verify card validation.');
     } finally {
@@ -295,11 +307,11 @@ export default function RegistrationCardSetup() {
         {loading ? (
           <p className="py-8 text-center text-stone-600">{status}</p>
         ) : session ? (
-          <form onSubmit={handleConfirm} className="space-y-5">
+          <form onSubmit={awaitingPeachConfirmation ? (event) => { event.preventDefault(); void handleCheckStatus(); } : handleConfirm} className="space-y-5">
             <div id="peach-registration-payment-element" ref={paymentContainerRef} className="min-h-20" />
             <p className="text-xs text-stone-500">Your card details are collected directly by Peach Payments. FastCheckIn does not receive or store your card number or security code.</p>
             <button type="submit" disabled={submitting || Boolean(error)} className="w-full rounded-lg bg-orange-600 px-5 py-3 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50">
-              {submitting ? 'Validating card…' : 'Validate card and continue'}
+              {submitting ? (awaitingPeachConfirmation ? 'Checking…' : 'Validating card…') : (awaitingPeachConfirmation ? 'Check card validation status' : 'Validate card and continue')}
             </button>
             <p aria-live="polite" className="text-center text-sm text-stone-600">{status}</p>
           </form>
