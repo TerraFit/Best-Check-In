@@ -136,7 +136,7 @@ export const handler = async function(event) {
           to: [business.email],
           subject: `Your FastCheckIn application has been approved`,
           html: generateWelcomeEmail(business.trading_name, checkInUrl, qrCodeDataUrl, trialStart, trialEnd, appBaseUrl),
-          attachments: qrBuffer ? [{ filename: `${business.trading_name.toLowerCase().replace(/\s+/g, '-')}-qr-code.png`, content: qrBuffer.toString('base64'), encoding: 'base64', contentType: 'image/png' }] : undefined
+          attachments: qrBuffer ? [{ filename: `${String(business.trading_name || 'business').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'business'}-qr-code.png`, content: qrBuffer.toString('base64'), encoding: 'base64', contentType: 'image/png' }] : undefined
         });
         console.log('✅ Welcome email sent successfully:', emailResult.id);
         emailSent = true;
