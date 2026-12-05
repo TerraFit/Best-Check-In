@@ -4,6 +4,7 @@ import { getAppBaseUrl } from './lib/app-base-url.js';
 import superAdminAuth from './_superAdminAuth.cjs';
 
 const { requireSuperAdmin, authFailure } = superAdminAuth;
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
 export const handler = async function(event) {
   const headers = {
@@ -158,15 +159,18 @@ function generateWelcomeEmail(businessName, checkInUrl, qrCodeDataUrl, trialStar
   const trialStartLabel = new Intl.DateTimeFormat('en-ZA', dateOptions).format(new Date(trialStart));
   const trialEndLabel = new Intl.DateTimeFormat('en-ZA', dateOptions).format(new Date(trialEnd));
   const loginUrl = `${appBaseUrl}/business/login`;
+  const safeBusinessName = escapeHtml(businessName);
+  const safeCheckInUrl = escapeHtml(checkInUrl);
+  const safeLoginUrl = escapeHtml(loginUrl);
   return `
     <!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FastCheckIn application approved</title>
     <style>body{font-family:Arial,sans-serif;background:#f5f5f5;color:#263238;line-height:1.6;margin:0;padding:24px}.container{max-width:600px;margin:auto;background:#fff;border-radius:14px;overflow:hidden}.header{background:#172b3a;color:#fff;padding:28px}.content{padding:30px}.button{display:inline-block;background:#c66a20;color:#fff;padding:14px 24px;text-decoration:none;border-radius:7px;font-weight:bold}.qr-box{background:#f3f4f6;padding:24px;border-radius:12px;text-align:center;margin:24px 0}.qr-box img{max-width:200px}.muted{font-size:12px;color:#687782}</style></head>
     <body><div class="container"><div class="header"><h1 style="margin:0">Your application is approved!</h1><p style="margin:6px 0 0">Hospitality, connected.</p></div><div class="content">
-    <p>Hello ${businessName},</p><p>Good news — your FastCheckIn application has been approved. Your business dashboard is ready. Sign in using the email address and password you created during account setup.</p>
+    <p>Hello ${safeBusinessName},</p><p>Good news — your FastCheckIn application has been approved. Your business dashboard is ready. Sign in using the email address and password you created during account setup.</p>
     <p><strong>Your 14-day free trial</strong><br>Starts: ${trialStartLabel} (South African time)<br>Trial ends: ${trialEndLabel} (South African time)</p>
     <p>No subscription amount was taken during registration. We will remind you before your free trial ends, and you may cancel your subscription at any time.</p>
-    <p style="text-align:center;margin:26px 0"><a class="button" href="${loginUrl}">Open your business dashboard</a></p>
-    <div class="qr-box">${qrCodeDataUrl ? `<img src="${qrCodeDataUrl}" alt="Guest check-in QR code">`  : '<p>Your QR code is available in your dashboard.</p>'}<p><strong>Guest check-in is now enabled</strong></p><p style="font-size:13px;word-break:break-all">${checkInUrl}</p></div>
+    <p style="text-align:center;margin:26px 0"><a class="button" href="${safeLoginUrl}">Open your business dashboard</a></p>
+    <div class="qr-box">${qrCodeDataUrl ? `<img src="${qrCodeDataUrl}" alt="Guest check-in QR code">`  : '<p>Your QR code is available in your dashboard.</p>'}<p><strong>Guest check-in is now enabled</strong></p><p style="font-size:13px;word-break:break-all">${safeCheckInUrl}</p></div>
     <p>From your dashboard, you can customise your guest check-in page, download your QR code and manage your property.</p>
     <p class="muted">If you have not yet completed account setup, use the secure account setup link in your application confirmation email or contact FastCheckIn support.</p>
     <p>FastCheckIn · <a href="https://fastcheckin.co.za">fastcheckin.co.za</a></p></div></div></body></html>`;
