@@ -17,7 +17,23 @@ function config() {
   let parsedBaseUrl;
   try { parsedBaseUrl = new URL(baseUrl); } catch { throw new Error('Invalid Peach Orchestration base URL'); }
   if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.pathname !== '/' || !['app.sandbox-next.peachpayments.com', 'app.next.peachpayments.com'].includes(parsedBaseUrl.hostname)) throw new Error('Invalid Peach Orchestration base URL');
-  if (!sdkUrl.startsWith('https://sdk.') || !sdkUrl.includes('.peachpayments.com/')) throw new Error('Invalid Peach SDK URL');
+  let parsedSdkUrl;
+  try { parsedSdkUrl = new URL(sdkUrl); } catch { throw new Error('Invalid Peach SDK URL'); }
+  const sdkHosts = {
+    'sdk.sandbox-next.peachpayments.com': /^\\/sandbox\\/web\\/[0-9][A-Za-z0-9._-]*\\/v1\\/HyperLoader\\.js$/,
+    'sdk.next.peachpayments.com': /^\\/web\\/[0-9][A-Za-z0-9._-]*\\/v1\\/HyperLoader\\.js$/
+  };
+  const allowedSdkPath = sdkHosts[parsedSdkUrl.hostname];
+  if (
+    parsedSdkUrl.protocol !== 'https:' ||
+    !allowedSdkPath ||
+    !allowedSdkPath.test(parsedSdkUrl.pathname) ||
+    parsedSdkUrl.username ||
+    parsedSdkUrl.password ||
+    parsedSdkUrl.port ||
+    parsedSdkUrl.search ||
+    parsedSdkUrl.hash
+  ) throw new Error('Invalid Peach SDK URL');
   return { url, key, apiKey, profileId, baseUrl, sdkUrl };
 }
 
