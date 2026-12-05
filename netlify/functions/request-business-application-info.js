@@ -5,6 +5,7 @@ import superAdminAuth from './_superAdminAuth.cjs';
 const { requireSuperAdmin, authFailure } = superAdminAuth;
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 
 export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return reply(204, {});
@@ -51,13 +52,16 @@ export const handler = async (event) => {
     if (process.env.RESEND_API_KEY) {
       try {
         const appUrl = (process.env.PUBLIC_APP_URL || process.env.DEPLOY_PRIME_URL || process.env.DEPLOY_URL || process.env.URL || 'https://fastcheckin.co.za').replace(/\/$/, '');
-        const link = `${appUrl}/application-review?token=${token}&request=${encodeURIComponent(request.id)}`;
+        const link = `${appUrl}/application-review?token=${encodeURIComponent(token)}&request=${encodeURIComponent(request.id)}`;
+        const safeBusinessName = escapeHtml(business.trading_name);
+        const safeMessage = escapeHtml(message.trim());
+        const safeLink = escapeHtml(link);
         const resend = new Resend(process.env.RESEND_API_KEY);
         await resend.emails.send({
           from: 'FastCheckin <noreply@fastcheckin.co.za>',
           to: [business.email],
-          subject: `Additional information required — ${business.trading_name}`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:32px auto;padding:28px;color:#292524"><h1 style="color:#d97706">FastCheckIn application review</h1><p>Our team is reviewing the application for <strong>${business.trading_name}</strong> and needs a little more information before it can be approved.</p><div style="background:#f5f5f4;padding:18px;border-radius:10px;white-space:pre-wrap">${message.trim().replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div><p>Use the secure link below to respond or upload a clearer/replacement document.</p><p style="margin:26px 0"><a href="${link}" style="background:#ea580c;color:#fff;padding:13px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Respond to application review</a></p><p style="font-size:12px;color:#78716c">This secure link expires in 30 days. If you have questions, reply to this email.</p></div>`
+          subject: `Additional information required — ${String(business.trading_name || '').replace(/[\r\n]/g, ' ').slice(0, 200)}`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:32px auto;padding:28px;color:#292524"><h1 style="color:#d97706">FastCheckIn application review</h1><p>Our team is reviewing the application for <strong>${safeBusinessName}</strong> and needs a little more information before it can be approved.</p><div style="background:#f5f5f4;padding:18px;border-radius:10px;white-space:pre-wrap">${safeMessage}</div><p>Use the secure link below to respond or upload a clearer/replacement document.</p><p style="margin:26px 0"><a href="${safeLink}" style="background:#ea580c;color:#fff;padding:13px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Respond to application review</a></p><p style="font-size:12px;color:#78716c">This secure link expires in 30 days. If you have questions, reply to this email.</p></div>`
         });
         emailSent = true;
       } catch (emailError) {
