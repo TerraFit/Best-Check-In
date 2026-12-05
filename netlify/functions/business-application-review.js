@@ -3,6 +3,22 @@ import crypto from 'node:crypto';
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+const hasMatchingFileSignature = (bytes, contentType) => {
+  if (contentType === 'image/jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (contentType === 'image/png') {
+    return bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  }
+  if (contentType === 'image/webp') {
+    return bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+  }
+  if (contentType === 'application/pdf') {
+    return bytes.length >= 5 && bytes.toString('ascii', 0, 5) === '%PDF-';
+  }
+  return false;
+};
+
 
 async function findRequest(url, key, token, requestId) {
   const hash = hashToken(token);
@@ -54,8 +70,20 @@ export const handler = async (event) => {
     if (file) {
       const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
       if (!allowed.has(file.contentType) || typeof file.base64 !== 'string' || file.base64.length > 5.6 * 1024 * 1024) return reply(400, { error: 'Use a JPG, PNG, WebP or PDF file up to 4 MB' });
-      const bytes = Buffer.from(file.base64.replace(/^data:[^;]+;base64,/, ''), 'base64');
-      if (!bytes.length || bytes.length > 4 * 1024 * 1024) return reply(400, { error: 'The document must be 4 MB or smaller' });
+      const dataUrlMatch = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,([a-z0-9+/]+={0,2})$/i.exec(file.base64);
+      const encodedBytes = dataUrlMatch ? dataUrlMatch[2] : file.base64;
+      if (
+        (dataUrlMatch && dataUrlMatch[1].toLowerCase() !== file.contentType.toLowerCase()) ||
+        !/^[a-z0-9+/]+={0,2}$/i.test(encodedBytes) ||
+        encodedBytes.length % 4 === 1
+      ) return reply(400, { error: 'The uploaded document is not a valid file' });
+      const bytes = Buffer.from(encodedBytes, 'base64');
+      if (
+        !bytes.length ||
+        bytes.length > 4 * 1024 * 1024 ||
+        bytes.toString('base64').replace(/=+$/, '') !== encodedBytes.replace(/=+$/, '') ||
+        !hasMatchingFileSignature(bytes, file.contentType)
+      ) return reply(400, { error: 'The uploaded file does not match its declared format. Please upload a valid JPG, PNG, WebP or PDF.' });
       const safeName = String(file.filename || 'replacement-document').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100);
       const path = `${request.business_id}/${request.id}/${crypto.randomUUID()}-${safeName}`;
       const upload = await fetch(`${url}/storage/v1/object/business-application-documents/${path.split('/').map(encodeURIComponent).join('/')}`, {
