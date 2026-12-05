@@ -14,7 +14,7 @@ const withEnv = async (run) => {
   const peachHost = ['app', 'sandbox-next', 'peachpayments', 'com'].join('.');
   process.env.PEACH_ORCHESTRATION_BASE_URL = ['https:', '', peachHost].join('/');
   process.env.PEACH_PROFILE_ID = 'profile-test';
-  process.env.PEACH_ORCHESTRATION_SDK_URL = ['https:', '', ['sdk', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'assets', 'v1', ''].join('/');
+  process.env.PEACH_ORCHESTRATION_SDK_URL = ['https:', '', ['sdk', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'sandbox', 'web', '0.133.4', 'v1', 'HyperLoader.js'].join('/');
   process.env.PEACH_PUBLISHABLE_KEY = 'publishable-test-key';
   delete process.env.RESEND_API_KEY;
   const originalFetch = global.fetch;
