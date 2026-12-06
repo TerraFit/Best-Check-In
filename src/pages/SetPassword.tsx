@@ -34,16 +34,25 @@ export default function SetPassword() {
     }
   }, [token]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
-    if (password !== confirmPassword) {
+    // Read the submitted DOM values rather than relying only on React state.
+    // Browser autofill and password managers can populate controlled inputs
+    // without dispatching the input/change events that update component state.
+    const formData = new FormData(e.currentTarget);
+    const submittedPassword = String(formData.get('password') ?? password);
+    const submittedConfirmPassword = String(formData.get('confirm-password') ?? confirmPassword);
+    setPassword(submittedPassword);
+    setConfirmPassword(submittedConfirmPassword);
+
+    if (submittedPassword !== submittedConfirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (password.length < 8) {
+    if (submittedPassword.length < 8) {
       setError('Password must be at least 8 characters');
       return;
     }
@@ -54,7 +63,7 @@ export default function SetPassword() {
       const response = await fetch('/.netlify/functions/set-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password })
+        body: JSON.stringify({ token, password: submittedPassword })
       });
 
       const data = await response.json();
