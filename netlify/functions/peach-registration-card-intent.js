@@ -21,7 +21,7 @@ function config() {
   try { parsedSdkUrl = new URL(sdkUrl); } catch { throw new Error('Invalid Peach SDK URL'); }
   const sdkHosts = {
     'sdk.sandbox-next.peachpayments.com': new RegExp('^/sandbox/web/[0-9][A-Za-z0-9._-]*/v1/HyperLoader[.]js$'),
-    'sdk.next.peachpayments.com': new RegExp('^/prod/web/[0-9][A-Za-z0-9._-]*/v1/HyperLoader[.]js
+    'sdk.next.peachpayments.com': new RegExp('^/prod/web/[0-9][A-Za-z0-9._-]*/v1/HyperLoader[.]js$')
   };
   const allowedSdkPath = sdkHosts[parsedSdkUrl.hostname];
   if (
