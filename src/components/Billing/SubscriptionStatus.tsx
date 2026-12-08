@@ -12,7 +12,12 @@ interface StatusData {
   message: string;
   charge: number;
   plan: string;
-  validUntil?: Date;
+  validUntil?: Date | string | null;
+  recoveryDaysRemaining?: number | null;
+  paymentLastError?: string | null;
+  autoRenewEnabled?: boolean;
+  subscriptionCancelledAt?: string | null;
+  cancellationEffectiveAt?: string | null;
 }
 
 export default function SubscriptionStatus({ businessId }: SubscriptionStatusProps) {
@@ -51,6 +56,8 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
   const isComplimentary = status.status === 'complimentary';
   const isOnTrial = status.status === 'trial';
   const isExpired = status.status === 'expired';
+  const isCheckinOnly = ['checkin_only', 'past_due'].includes(status.status);
+  const isRestricted = status.status === 'restricted';
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -71,13 +78,16 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
           <span className={`px-3 py-1 rounded-full text-sm font-medium ${
             isComplimentary ? 'bg-green-100 text-green-800' :
             isOnTrial ? 'bg-blue-100 text-blue-800' :
-            isExpired ? 'bg-red-100 text-red-800' :
+            isExpired || isRestricted ? 'bg-red-100 text-red-800' :
+            isCheckinOnly ? 'bg-amber-100 text-amber-800' :
             'bg-gray-100 text-gray-800'
           }`}>
             {isComplimentary && '✨ Complimentary Access'}
             {isOnTrial && '⏳ Free Trial'}
             {isExpired && '⚠️ Expired'}
-            {!isComplimentary && !isOnTrial && !isExpired && 'Active'}
+            {isCheckinOnly && '⚠️ Restricted access · check-in available'}
+            {isRestricted && '⛔ Check-in paused'}
+            {!isComplimentary && !isOnTrial && !isExpired && !isCheckinOnly && !isRestricted && 'Active'}
           </span>
         </div>
 
@@ -112,6 +122,26 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
             'bg-gray-50 text-gray-700'
           }`}>
             {status.message}
+          </div>
+        )}
+
+        {isCheckinOnly && (
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900">
+            Guest check-in and the dashboard overview remain available for {status.recoveryDaysRemaining ?? 'the'} remaining days of the 60-day recovery period. Operational features are restricted.
+            {status.paymentLastError && <p className="mt-2 text-xs">Payment response: {status.paymentLastError}</p>}
+          </div>
+        )}
+
+        {isRestricted && (
+          <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-900">
+            The 60-day recovery period has ended. New guest check-ins are paused, but the dashboard overview and existing records remain available.
+            {status.paymentLastError && <p className="mt-2 text-xs">Payment response: {status.paymentLastError}</p>}
+          </div>
+        )}
+
+        {status.autoRenewEnabled === false && status.subscriptionCancelledAt && (
+          <div className="p-3 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-700">
+            Automatic renewal is cancelled. Current access continues until {status.cancellationEffectiveAt ? new Date(status.cancellationEffectiveAt).toLocaleDateString('en-ZA') : 'the end of the current trial or paid period'}.
           </div>
         )}
 
