@@ -25,10 +25,10 @@ export const handler = async (event) => {
 
   try {
     const { businessId, marketing_consent_enabled } = JSON.parse(event.body || '{}');
+    const tenant = resolveTenant(authentication.principal, businessId);
     if (!tenant.ok) return authFailure(tenant, headers);
     const subscriptionDenied = await assertSubscriptionAccess(tenant.businessId, 'settings');
     if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
-    if (!tenant.ok) return authFailure(tenant, headers);
 
     if (typeof marketing_consent_enabled !== 'boolean') {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'marketing_consent_enabled must be a boolean' }) };
