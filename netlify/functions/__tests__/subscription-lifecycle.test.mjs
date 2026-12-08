@@ -132,6 +132,7 @@ test('trial-end charge persists attempt before Peach and activates only on Peach
     assert.equal(state.peachCalls[0].amount, 34900);
     assert.equal(state.peachCalls[0].recurring_details.mandate_id, 'mandate_test_1');
     assert.equal(state.peachCalls[0].mit_category, 'recurring');
+    assert.equal(state.peachCalls[0].off_session, true);
     assert.equal(state.peachCalls[0].connector_request_reference_id.length, 16);
     assert.equal(business.subscription_status, 'active');
     assert.equal(business.payment_status, 'paid');
