@@ -37,7 +37,7 @@ export async function handler(event) {
     // establishment. This prevents arbitrary business_id injection from
     // creating bookings in another tenant's register.
     const businessResponse = await fetch(
-      `${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(body.business_id)}&select=id,status,service_paused`,
+      `${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(body.business_id)}&select=id,status,service_paused,subscription_status`,
       { headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Accept': 'application/json' } }
     );
 
@@ -48,8 +48,8 @@ export async function handler(event) {
 
     const businesses = await businessResponse.json();
     const business = businesses?.[0];
-    if (!business || business.id !== String(body.business_id) || business.status !== 'approved' || business.service_paused === true) {
-      return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Check-in is not available for this establishment' }) };
+    if (!business || business.id !== String(body.business_id) || business.status !== 'approved' || business.service_paused === true || business.subscription_status === 'restricted') {
+      return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: business?.subscription_status === 'restricted' ? 'Guest check-in is paused because the 60-day recovery period has ended.' : 'Check-in is not available for this establishment' }) };
     }
 
     const cleanName = (name) => {
