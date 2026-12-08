@@ -165,7 +165,7 @@ export default function Billing() {
   const handleCancelSubscription = async () => {
     if (!businessId || cancelLoading) return;
     const confirmed = window.confirm(
-      'Cancel automatic renewal? Your current trial or paid period will continue until its end. After that, the 60-day restricted-access period begins. Guest check-in will remain available during those 60 days, then new check-ins will be paused. Your records will be retained.'
+      'Cancel automatic renewal? Your current trial or paid period will continue until its end. After that, the 60-day restricted-access period begins. Guest check-in will remain available during those 60 days, then new check-ins will be paused. Your records will be retained. A payment already submitted to Peach may still complete.'
     );
     if (!confirmed) return;
 
