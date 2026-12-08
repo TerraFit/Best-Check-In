@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handler } from '../process-peach-webhook-events.js';
+
+const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_PROFILE_ID'];
+async function withEnv(run) {
+  const saved = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+  const originalFetch = global.fetch;
+  process.env.SUPABASE_URL = 'https://staging.supabase.co';
+  process.env.SUPABASE_SERVICE_KEY = 'staging-service-role-key';
+  process.env.PEACH_PROFILE_ID = 'sandbox-profile';
+  try { await run(); } finally {
+    global.fetch = originalFetch;
+    for (const key of envKeys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+function response(body) {
+  return { ok: true, json: async () => body, text: async () => JSON.stringify(body) };
+}
+
+test('registration and unrelated successful Peach payments cannot activate a subscription', async () => {
+  await withEnv(async () => {
+    let businessPatched = false;
+    let eventStatus = null;
+    const event = {
+      id: 11,
+      webhook_id: 'evt-registration',
+      event_type: 'payment.succeeded',
+      event_status: 'succeeded',
+      payload: {
+        content: {
+          id: 'pay-registration',
+          status: 'succeeded',
+          metadata: {
+            purpose: 'fastcheckin_registration_card_mandate',
+            business_id: 'business-1'
+          }
+        }
+      },
+      processing_status: 'received',
+      processing_attempts: 0,
+    };
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || 'GET';
+      if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') return response([event]);
+      if (target.includes('/rest/v1/peach_webhook_events?id=eq.11') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        eventStatus = patch.processing_status;
+        if (patch.processing_status === 'processing') return response([{ id: 11 }]);
+        return response([]);
+      }
+      if (target.includes('/rest/v1/businesses') && method === 'PATCH') {
+        businessPatched = true;
+        return response([]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+
+    const result = await handler();
+    const body = JSON.parse(result.body);
+    assert.equal(result.statusCode, 200);
+    assert.equal(body.results[0].status, 'ignored');
+    assert.equal(body.results[0].reason, 'unrelated_payment_purpose');
+    assert.equal(eventStatus, 'ignored');
+    assert.equal(businessPatched, false);
+  });
+});
+
+test('a recurring success updates only its matching persisted payment attempt', async () => {
+  await withEnv(async () => {
+    let attemptStatus = 'processing';
+    let businessStatus = 'trial';
+    let eventStatus = null;
+    const event = {
+      id: 12,
+      webhook_id: 'evt-recurring',
+      event_type: 'payment.succeeded',
+      event_status: 'succeeded',
+      payload: {
+        content: {
+          id: 'pay-recurring-1',
+          status: 'succeeded',
+          amount: 34900,
+          currency: 'ZAR',
+          profile_id: 'sandbox-profile',
+          metadata: {
+            purpose: 'fastcheckin_subscription_recurring_charge',
+            business_id: 'business-1',
+            payment_attempt_id: 'attempt-1'
+          }
+        }
+      },
+      processing_status: 'received',
+      processing_attempts: 0,
+    };
+    const attempt = {
+      id: 'attempt-1',
+      business_id: 'business-1',
+      billing_period_start: '2026-12-01T00:00:00',
+      amount: 34900,
+      currency: 'ZAR',
+      provider_payment_id: null,
+      status: 'processing',
+      attempt_number: 1,
+      idempotency_key: 'test-idempotency-key',
+    };
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || 'GET';
+      if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') return response([event]);
+      if (target.includes('/rest/v1/peach_webhook_events?id=eq.12') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        eventStatus = patch.processing_status;
+        if (patch.processing_status === 'processing') return response([{ id: 12 }]);
+        return response([]);
+      }
+      if (target.includes('/rest/v1/subscription_payment_attempts?') && method === 'GET') return response([attempt]);
+      if (target.includes('/rest/v1/subscription_payment_attempts?id=eq.attempt-1') && method === 'PATCH') {
+        Object.assign(attempt, JSON.parse(options.body));
+        attemptStatus = attempt.status;
+        return response([]);
+      }
+      if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'GET') return response([{ id: 'business-1', billing_cycle: 'monthly' }]);
+      if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        businessStatus = patch.subscription_status;
+        return response([]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+
+    const result = await handler();
+    const body = JSON.parse(result.body);
+    assert.equal(result.statusCode, 200);
+    assert.equal(body.results[0].status, 'processed');
+    assert.equal(body.results[0].reason, 'recurring_payment_succeeded');
+    assert.equal(eventStatus, 'processed');
+    assert.equal(attemptStatus, 'succeeded');
+    assert.equal(attempt.provider_payment_id, 'pay-recurring-1');
+    assert.equal(businessStatus, 'active');
+  });
+});
