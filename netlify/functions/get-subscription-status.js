@@ -46,11 +46,13 @@ export const handler = async function (event) {
       validUntil = business.trial_end;
       if (business.trial_end) trialDaysLeft = Math.max(0, Math.ceil((new Date(business.trial_end).getTime() - Date.now()) / 86400000));
     } else if (status === 'checkin_only' || status === 'past_due') {
-      message = 'Payment failed — guest check-in remains available during the 60-day recovery period';
-      validUntil = business.payment_grace_ends_at || null;
-      charge = getPlanPricing(effectivePlan, billingCycle, business.total_rooms).amount;
-    } else if (status === 'past_due') {
-      message = 'Payment failed — your account is in the 60-day restricted-access recovery period';
+      if (business.auto_renew_enabled !== true && !business.subscription_cancelled_at) {
+        message = 'Recurring billing authorisation is required — guest check-in remains available during the 60-day recovery period';
+      } else if (business.subscription_cancelled_at) {
+        message = 'Automatic renewal is cancelled — guest check-in remains available during the 60-day recovery period';
+      } else {
+        message = 'Payment failed — guest check-in remains available during the 60-day recovery period';
+      }
       validUntil = business.payment_grace_ends_at || null;
       charge = getPlanPricing(effectivePlan, billingCycle, business.total_rooms).amount;
     } else if (status === 'restricted') {
