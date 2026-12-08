@@ -42,7 +42,7 @@ The Peach webhook URL is `https://<deployed-host>/.netlify/functions/peach-webho
 
 ## Database and test steps
 
-1. Review and apply `supabase/migrations/20261208150000_recurring_billing_consent_cancellation_idempotency.sql` to the Staging Supabase project only.
+1. Review and apply `supabase/migrations/20261208133152_recurring_billing_consent_cancellation_idempotency.sql` to the Staging Supabase project only.
 2. Set the Staging/Deploy Preview variables to the Peach Sandbox profile and key, and configure the webhook token.
 3. Run `npm run test:peach-billing`.
 4. Verify a zero-value card mandate, successful MIT, definite failure/retry, cancellation, webhook idempotency, and ambiguous-payment reconciliation using Sandbox only.
