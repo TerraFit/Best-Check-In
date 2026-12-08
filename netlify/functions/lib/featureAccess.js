@@ -164,7 +164,7 @@ export async function resolveEffectivePlan(_supabaseIgnored, businessId) {
   let business = null;
   try {
     const rows = await supabaseFetch(
-      `businesses?id=eq.${encodeURIComponent(id)}&select=id,subscription_tier,current_plan,subscription_status,trial_start,trial_end,billing_cycle,max_rooms,total_rooms,payment_status,payment_method,payment_due_date,next_billing_date,payment_grace_ends_at,payment_restricted_at,payment_failure_count,payment_last_error,auto_renew_enabled,recurring_consent_at,subscription_cancelled_at,subscription_cancellation_reason&limit=1`
+      `businesses?id=eq.${encodeURIComponent(id)}&select=id,subscription_tier,current_plan,subscription_status,trial_start,trial_end,billing_cycle,max_rooms,total_rooms&limit=1`
     );
     business = rows?.[0] || null;
   } catch (err) {
