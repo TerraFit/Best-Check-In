@@ -15,13 +15,18 @@ const json = (statusCode, body) => ({
   body: JSON.stringify(body),
 });
 
-function config() {
+function supabaseConfig() {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const key = process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key) throw new Error('Supabase server configuration is missing');
+  return { url, key };
+}
+
+function peachConfig() {
   const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
   const profileId = process.env.PEACH_PROFILE_ID;
   const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
-  if (!url || !key || !apiKey || !profileId || !baseUrl) throw new Error('Subscription billing is not configured');
+  if (!apiKey || !profileId || !baseUrl) throw new Error('Peach subscription billing is not configured');
   const parsed = new URL(baseUrl);
   if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash ||
       !['app.sandbox-next.peachpayments.com', 'app.next.peachpayments.com'].includes(parsed.hostname)) {
@@ -33,11 +38,11 @@ function config() {
   if (process.env.CONTEXT === 'production' && parsed.hostname !== 'app.next.peachpayments.com') {
     throw new Error('Production subscription billing must use the Peach live environment');
   }
-  return { url, key, apiKey, profileId, baseUrl };
+  return { apiKey, profileId, baseUrl };
 }
 
 async function supabase(path, options = {}) {
-  const { url, key } = config();
+  const { url, key } = supabaseConfig();
   const response = await fetch(`${url}/rest/v1/${path}`, {
     ...options,
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) },
@@ -172,7 +177,7 @@ async function createAttempt(business, periodStart, attemptNumber, amountMinor, 
 }
 
 async function createPeachCharge(business, attempt, amountMinor, currency, periodStart) {
-  const { apiKey, profileId, baseUrl } = config();
+  const { apiKey, profileId, baseUrl } = peachConfig();
   const response = await fetch(`${baseUrl}/api/payments`, {
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
