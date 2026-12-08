@@ -10,7 +10,7 @@ This workflow is implemented for PR #86. It is not enabled until the database mi
 4. The scheduler sends reminders 7, 3 and 1 day before the trial ends. Unless the business owner has cancelled, it submits the first MIT charge using the saved mandate.
 5. Successful charges keep the subscription active and set the next monthly or annual billing date.
 6. Definite payment failures trigger up to three retries, scheduled 1, 3 and 7 days after the preceding failed attempt.
-7. Cancellation disables automatic renewal immediately. The current trial or paid period runs to its scheduled end; then the 60-day restricted-access period begins.
+7. Cancellation disables automatic renewal immediately. The current trial or paid period runs to its scheduled end; then the 60-day restricted-access period begins. A debit already submitted to Peach before cancellation may still complete.
 8. A payment failure also starts a 60-day restricted-access period. During that period the overview and guest check-in remain available, while room allocation, housekeeping, analytics, settings and guest-detail access are blocked. Food-restriction warning indicators remain visible without exposing restriction details.
 9. At the end of 60 days, new guest check-ins are paused. The overview and existing records remain available; records are not deleted.
 
