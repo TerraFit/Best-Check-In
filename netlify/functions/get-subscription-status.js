@@ -82,7 +82,7 @@ export const handler = async function (event) {
         recoveryDaysRemaining: business.payment_grace_ends_at
           ? Math.max(0, Math.ceil((new Date(business.payment_grace_ends_at).getTime() - Date.now()) / 86400000))
           : null,
-        limitedAccess: ['checkin_only', 'past_due'].includes(status),
+        limitedAccess: ['checkin_only', 'past_due', 'restricted'].includes(status),
         overviewEnabled: true,
         guestCheckInEnabled: status !== 'restricted',
         autoRenewEnabled: business.auto_renew_enabled === true,
