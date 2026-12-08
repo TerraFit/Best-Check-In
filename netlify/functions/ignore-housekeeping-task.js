@@ -6,6 +6,7 @@
 // occupied room that was cleaned outside the app).
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import * as rbac from './_rbac.js';
 
 const { requireBusinessActor, resolveTenant, authFailure } = auth;
@@ -83,6 +84,8 @@ export const handler = async (event) => {
     const restHeaders = { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' };
     const writeHeaders = { ...restHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' };
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const taskRes = await fetch(
       `${supabaseUrl}/rest/v1/housekeeping_tasks?id=eq.${encodeURIComponent(taskId)}&business_id=eq.${encodeURIComponent(businessId)}&select=*`,
