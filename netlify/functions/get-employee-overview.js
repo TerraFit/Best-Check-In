@@ -37,7 +37,9 @@ export const handler=async(event)=>{
     return response(503,{error:'Subscription access could not be verified'});
   }
   const restrictedMode = ['checkin_only','past_due','restricted'].includes(subscriptionStatus);
-  const fields='id,guest_name,guest_phone,guest_country,check_in_date,check_out_date,status,room_id,room_number,room_name';
+  const fields=restrictedMode
+    ? 'id,guest_name,guest_country,check_in_date,check_out_date,status,room_id,room_number,room_name'
+    : 'id,guest_name,guest_phone,guest_country,check_in_date,check_out_date,status,room_id,room_number,room_name';
   const base=`${supabaseUrl}/rest/v1/bookings?business_id=eq.${encodeURIComponent(businessId)}&select=${fields}&order=check_in_date.asc`;
   const restrictionsFields='booking_id,vegetarian,vegan,pescatarian,halal,kosher,gluten_free,lactose_free,nut_allergy,seafood_allergy,diabetic,no_pork,other,other_text,carnivore';
   try{
@@ -62,6 +64,7 @@ export const handler=async(event)=>{
     const restrictionsByBooking=new Map((restrictions||[]).map(r=>[r.booking_id,r]));
     const project=(guest)=>{
       const out=projectGuest(guest,permissions);
+      if(restrictedMode) delete out.guest_phone;
       const restriction=restrictionsByBooking.get(guest.id)||null;
       if(canShowRestrictionIndicator) out.has_food_restrictions=Boolean(restriction);
       if(permissions.has('canViewGuestFoodRestrictions')&&!restrictedMode) out.food_restrictions=restriction;
