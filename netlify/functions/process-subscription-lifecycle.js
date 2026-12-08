@@ -383,7 +383,29 @@ async function processBusiness(business, now) {
 
   const isTrial = ['trial', 'trialing'].includes(subscriptionStatus);
   const due = isTrial ? trialEnd : dueDate;
-  if (!due || due > now) return { action: isTrial ? 'trial_active' : 'not_due', dueAt: due?.toISOString() || null };
+  if (!due) return { action: isTrial ? 'trial_missing_end' : 'not_due', dueAt: null };
+
+  if (isTrial && due > now && business.auto_renew_enabled === true && !business.subscription_cancelled_at) {
+    const daysLeft = Math.max(0, Math.ceil((due.getTime() - now.getTime()) / DAY_MS));
+    if ([7, 3, 1].includes(daysLeft)) {
+      const plan = normalizePlanId(business.current_plan || business.subscription_tier);
+      const pricing = getPlanPricing(plan, business.billing_cycle || 'monthly', business.total_rooms);
+      const cycleLabel = ['annual', 'yearly'].includes(String(business.billing_cycle || '').toLowerCase()) ? 'year' : 'month';
+      const price = `R${Number(pricing.amount || 0).toFixed(2)} per ${cycleLabel}`;
+      await sendOnce(
+        business,
+        `trial-reminder:${business.trial_end}:${daysLeft}`,
+        daysLeft === 1 ? 'Your FastCheckIn trial ends tomorrow' : `Your FastCheckIn trial ends in ${daysLeft} days`,
+        billingEmail(
+          business,
+          daysLeft === 1 ? 'Your trial ends tomorrow' : `Your trial ends in ${daysLeft} days`,
+          `Your 14-day free trial ends on ${due.toLocaleDateString('en-ZA')}. Unless you cancel before the trial ends, your saved card will be charged automatically for your selected ${plan} subscription: ${price}. You can cancel automatic renewal at any time from Billing settings.`
+        )
+      );
+    }
+    return { action: 'trial_active', daysLeft, dueAt: due.toISOString() };
+  }
+  if (due > now) return { action: isTrial ? 'trial_active' : 'not_due', dueAt: due.toISOString() };
 
   if (business.auto_renew_enabled !== true || business.subscription_cancelled_at) {
     return beginRestrictedPeriod(business, now, 'cancelled');
