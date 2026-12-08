@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { buildRegistrationCardEmail } from './lib/registration-card-email.js';
 import { getAppBaseUrl } from './lib/app-base-url.js';
+import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 
 // ============================================================
 // HELPER FUNCTIONS
@@ -138,6 +139,24 @@ export const handler = async (event) => {
       };
     }
 
+    const planId = normalizePlanId(business.plan || 'starter');
+    const billingCycle = ['annual', 'yearly'].includes(String(business.billing_cycle || '').toLowerCase()) ? 'yearly' : 'monthly';
+    const requiresRecurringConsent = planId !== 'enterprise';
+    if (requiresRecurringConsent && business.recurring_consent_accepted !== true) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Explicit recurring subscription consent is required.' }) };
+    }
+    const recurringPricing = requiresRecurringConsent
+      ? getPlanPricing(planId, billingCycle, Number(business.total_rooms || 0))
+      : null;
+    if (requiresRecurringConsent && (!recurringPricing || recurringPricing.contactSales || !Number.isFinite(Number(recurringPricing.amount)) || Number(recurringPricing.amount) <= 0)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Selected subscription pricing is not available for automatic billing.' }) };
+    }
+    const recurringConsentAt = requiresRecurringConsent ? new Date().toISOString() : null;
+    const requestHeaders = event.headers || {};
+    const forwardedFor = requestHeaders['x-forwarded-for'] || requestHeaders['X-Forwarded-For'] || '';
+    const recurringConsentIp = event.requestContext?.identity?.sourceIp || String(forwardedFor).split(',')[0].trim() || null;
+    const recurringConsentUserAgent = requestHeaders['user-agent'] || requestHeaders['User-Agent'] || null;
+
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
@@ -235,7 +254,17 @@ export const handler = async (event) => {
       subscription_tier: business.plan || 'starter',
       current_plan: business.plan || 'starter',
       max_rooms: business.max_rooms || 10,
-      billing_cycle: business.billing_cycle || 'monthly',
+      billing_cycle: billingCycle,
+      auto_renew_enabled: requiresRecurringConsent,
+      recurring_consent_at: recurringConsentAt,
+      recurring_consent_ip: recurringConsentIp,
+      recurring_consent_user_agent: recurringConsentUserAgent,
+      recurring_consent_version: requiresRecurringConsent ? '2026-12-08-v1' : null,
+      recurring_consent_amount_minor_units: requiresRecurringConsent ? Math.round(Number(recurringPricing.amount) * 100) : null,
+      recurring_consent_currency: requiresRecurringConsent ? (recurringPricing.currency || 'ZAR') : null,
+      subscription_cancelled_at: null,
+      subscription_cancellation_reason: null,
+      payment_restricted_at: null,
       payment_method: 'pending',
       payment_status: 'pending',
       registration_payment_status: 'pending_card',
