@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, resolveTenant, requireBusinessPermission } = auth;
 const headers = {
@@ -20,6 +21,8 @@ export const handler = async (event) => {
   }
   const scope = resolveTenant(gate.principal, event.queryStringParameters?.businessId || null);
   if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
+  const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
   const qs = event.queryStringParameters || {};
   const dateFrom = validDate(qs.dateFrom);
