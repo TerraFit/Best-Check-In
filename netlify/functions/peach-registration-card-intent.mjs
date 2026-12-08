@@ -47,7 +47,7 @@ async function loadApplication(token) {
   const tokens = await tokenResponse.json();
   const businessId = tokens?.[0]?.business_id;
   if (!businessId) return null;
-  const businessResponse = await fetch(`${url}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}&select=id,trading_name,email,phone,current_plan,billing_cycle,total_rooms,status,registration_payment_status,registration_payment_intent_id&limit=1`, {
+  const businessResponse = await fetch(`${url}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}&select=id,trading_name,email,phone,current_plan,billing_cycle,total_rooms,status,registration_payment_status,registration_payment_intent_id,auto_renew_enabled,recurring_consent_at,recurring_consent_ip,recurring_consent_user_agent,recurring_consent_version,recurring_consent_amount_minor_units,recurring_consent_currency&limit=1`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` }
   });
   if (!businessResponse.ok) throw new Error('Could not load application');
@@ -64,12 +64,31 @@ export const handler = async (event) => {
     const business = await loadApplication(registrationToken);
     if (!business || business.status !== 'pending') return reply(404, { error: 'Application not found or expired' });
     if (business.registration_payment_status === 'verified') return reply(409, { error: 'Card validation is already complete' });
+    if (
+      business.auto_renew_enabled !== true ||
+      !business.recurring_consent_at ||
+      !business.recurring_consent_ip ||
+      !business.recurring_consent_user_agent ||
+      !business.recurring_consent_version ||
+      !Number.isInteger(Number(business.recurring_consent_amount_minor_units)) ||
+      Number(business.recurring_consent_amount_minor_units) <= 0 ||
+      !business.recurring_consent_currency
+    ) {
+      return reply(409, { error: 'Explicit recurring billing consent must be completed before card validation.' });
+    }
 
     const { url, key, apiKey, profileId, baseUrl, sdkUrl } = config();
     const plan = normalizePlanId(business.current_plan);
     const pricing = getPlanPricing(plan, business.billing_cycle || 'monthly', business.total_rooms);
+    const acceptedAmountMinor = Number(business.recurring_consent_amount_minor_units);
+    const currentAmountMinor = Math.round(Number(pricing.amount || 0) * 100);
+    const acceptedCurrency = String(business.recurring_consent_currency).toUpperCase();
+    const currentCurrency = String(pricing.currency || 'ZAR').toUpperCase();
+    if (pricing.contactSales || currentAmountMinor <= 0 || currentAmountMinor !== acceptedAmountMinor || currentCurrency !== acceptedCurrency) {
+      return reply(409, { error: 'The subscription price has changed since consent was recorded. Please restart registration and review the current billing terms.' });
+    }
     const customerId = `fc_${business.id}`;
-    const acceptedAt = new Date().toISOString();
+    const acceptedAt = new Date(business.recurring_consent_at).toISOString();
     // Reconcile an existing intent before creating another. A shopper may
     // return from Peach without browser query parameters, or reload mid-3DS.
     if (business.registration_payment_intent_id) {
@@ -119,7 +138,7 @@ export const handler = async (event) => {
       // with no resumable client secret, can be replaced by a fresh attempt.
     }
 
-    const amountLimit = Math.ceil(Number(pricing.amount || 0) * 1.3 * 100);
+    const amountLimit = Math.ceil(acceptedAmountMinor * 1.3);
     if (!Number.isFinite(amountLimit) || amountLimit <= 0) return reply(400, { error: 'Selected subscription pricing is invalid' });
 
     const peachResponse = await fetch(`${baseUrl}/api/payments`, {
@@ -140,13 +159,13 @@ export const handler = async (event) => {
             acceptance_type: 'online',
             accepted_at: acceptedAt,
             online: {
-              ip_address: event.requestContext?.identity?.sourceIp || event.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || '0.0.0.0',
-              user_agent: event.headers?.['user-agent'] || event.headers?.['User-Agent'] || 'FastCheckIn'
+              ip_address: business.recurring_consent_ip,
+              user_agent: business.recurring_consent_user_agent
             }
           },
           mandate_type: { multi_use: { amount: amountLimit, currency: pricing.currency || 'ZAR' } }
         },
-        metadata: { business_id: business.id, purpose: 'fastcheckin_registration_card_mandate', plan_id: plan, billing_cycle: business.billing_cycle || 'monthly' },
+        metadata: { business_id: business.id, purpose: 'fastcheckin_registration_card_mandate', plan_id: plan, billing_cycle: business.billing_cycle || 'monthly', recurring_consent_version: business.recurring_consent_version, recurring_consent_amount_minor_units: acceptedAmountMinor },
         return_url: `${getAppBaseUrl(event)}/registration-payment?token=${encodeURIComponent(registrationToken)}`,
         is_iframe_redirection_enabled: true
       })
