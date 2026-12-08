@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Camping",
   "reg_establishment_resort": "Complejo turístico",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Alojamiento independiente"
+  "reg_establishment_self_catering": "Alojamiento independiente",
+  "reg_recurring_consent_heading": "Autorización de pagos recurrentes de la suscripción",
+  "reg_recurring_consent_terms": "Autorizo a Aemara Group (FastCheckIn) a cobrar automáticamente la tarifa de suscripción seleccionada al finalizar mi prueba gratuita de 14 días. La prueba comienza a las 00:00, hora de Sudáfrica, el día siguiente a la aprobación de mi solicitud. Después, la tarifa se cobrará mensual o anualmente, según el ciclo de facturación seleccionado, hasta que cancele.",
+  "reg_recurring_consent_fee": "La tarifa actual de la suscripción es de R{amount} por {period}, cobrada en ZAR. No se cobra ninguna tarifa durante la validación de la tarjeta ni durante la prueba gratuita. Puede cancelar en cualquier momento antes del siguiente cargo programado en la configuración de facturación.",
+  "reg_recurring_consent_checkbox": "He leído y acepto expresamente estas condiciones de pago recurrente y autorizo a FastCheckIn a cargar mi tarjeta guardada en consecuencia.",
+  "reg_recurring_consent_required": "Confirme la autorización de pagos recurrentes antes de continuar.",
+  "reg_recurring_period_month": "mes",
+  "reg_recurring_period_year": "año"
 }
