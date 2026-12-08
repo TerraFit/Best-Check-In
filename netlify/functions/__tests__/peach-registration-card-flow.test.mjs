@@ -38,7 +38,15 @@ test('no saved payment intent is reported explicitly so the client can create th
         return { ok: true, json: async () => [{ business_id: 'business-1' }] };
       }
       if (String(url).includes('/businesses?')) {
-        return { ok: true, json: async () => [{ id: 'business-1', registration_payment_status: 'intent_created', registration_payment_intent_id: null }] };
+        return { ok: true, json: async () => [{ id: 'business-1', trading_name: 'Test Lodge', email: 'test@example.com', current_plan: 'pro', billing_cycle: 'monthly', total_rooms: 5, status: 'pending', registration_payment_status: 'intent_created', registration_payment_intent_id: null,
+          auto_renew_enabled: true,
+          recurring_consent_at: '2026-12-01T10:00:00.000Z',
+          recurring_consent_ip: '192.0.2.10',
+          recurring_consent_user_agent: 'FastCheckIn test',
+          recurring_consent_version: '2026-12-08-v1',
+          recurring_consent_amount_minor_units: 119000,
+          recurring_consent_currency: 'ZAR',
+        }] };
       }
       throw new Error(`Unexpected fetch: ${url}`);
     };
@@ -116,7 +124,14 @@ test('intent endpoint replaces a terminal failed Peach payment with a fresh inte
           total_rooms: 5,
           status: 'pending',
           registration_payment_status: 'intent_created',
-          registration_payment_intent_id: 'pay_test_failed'
+          registration_payment_intent_id: 'pay_test_failed',
+          auto_renew_enabled: true,
+          recurring_consent_at: '2026-12-01T10:00:00.000Z',
+          recurring_consent_ip: '192.0.2.10',
+          recurring_consent_user_agent: 'FastCheckIn test',
+          recurring_consent_version: '2026-12-08-v1',
+          recurring_consent_amount_minor_units: 119000,
+          recurring_consent_currency: 'ZAR',
         }] };
       }
       if (target.includes('/api/payments/pay_test_failed?force_sync=true')) {
@@ -164,7 +179,14 @@ test('failed Peach intent is reported as retryable so the client can request a f
           id: 'business-1',
           registration_payment_status: 'intent_created',
           registration_payment_intent_id: 'pay_test_failed',
-          payment_customer_id: 'fc_business-1'
+          payment_customer_id: 'fc_business-1',
+          auto_renew_enabled: true,
+          recurring_consent_at: '2026-12-01T10:00:00.000Z',
+          recurring_consent_ip: '192.0.2.10',
+          recurring_consent_user_agent: 'FastCheckIn test',
+          recurring_consent_version: '2026-12-08-v1',
+          recurring_consent_amount_minor_units: 119000,
+          recurring_consent_currency: 'ZAR',
         }] };
       }
       if (target.includes('/api/payments/pay_test_failed?force_sync=true')) {
