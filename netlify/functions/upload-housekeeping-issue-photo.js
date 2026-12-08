@@ -14,6 +14,9 @@ exports.handler = async (event) => {
     const body = JSON.parse(event.body || '{}');
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ success: false, error: scope.error }) };
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const decoded = decode(body.image);
     if (!decoded) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'A base64 image is required' }) };
     if (decoded.buffer.length > 4 * 1024 * 1024) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'Photo must be under 4MB after compression' }) };
