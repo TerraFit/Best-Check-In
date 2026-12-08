@@ -32,7 +32,7 @@ Configure these values separately for Deploy Preview/Staging and Production. Nev
 | --- | --- |
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_SERVICE_KEY` | Server-side Supabase service key |
-| `PEACH_ORCHESTRATION_BASE_URL` | Sandbox: `https://app.sandbox-next.peachpayments.com`; Production: `https://app.next.peachpayments.com` |
+| `PEACH_ORCHESTRATION_BASE_URL` | Use the Peach Orchestration Sandbox endpoint for Staging; never use the Production endpoint in Staging |
 | `PEACH_ORCHESTRATION_API_KEY` | Secret Orchestration API key for that environment |
 | `PEACH_PROFILE_ID` | Merchant profile ID for that environment |
 | `PEACH_WEBHOOK_AUTH_TOKEN` | Long random shared secret configured as the `x-fastcheckin-webhook-token` header in the Peach webhook dashboard |
