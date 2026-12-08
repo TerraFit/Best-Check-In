@@ -34,8 +34,9 @@ function metadataOf(payload, content) {
 
 function eventStatusOf(event, payload, content) {
   return String(
-    payload?.event_type || payload?.eventType || payload?.type ||
-    content?.status || payload?.status || event?.event_status || ''
+    content?.status || payload?.status || payload?.paymentStatus ||
+    payload?.event?.status || payload?.event_type || payload?.eventType ||
+    payload?.type || event?.event_status || ''
   ).toLowerCase();
 }
 
