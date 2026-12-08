@@ -119,7 +119,7 @@ test('intent endpoint replaces a terminal failed Peach payment with a fresh inte
           trading_name: 'Test Lodge',
           email: 'test@example.com',
           phone: null,
-          current_plan: 'pro',
+          current_plan: 'starter',
           billing_cycle: 'monthly',
           total_rooms: 5,
           status: 'pending',
@@ -130,7 +130,7 @@ test('intent endpoint replaces a terminal failed Peach payment with a fresh inte
           recurring_consent_ip: '192.0.2.10',
           recurring_consent_user_agent: 'FastCheckIn test',
           recurring_consent_version: '2026-12-08-v1',
-          recurring_consent_amount_minor_units: 119000,
+          recurring_consent_amount_minor_units: 34900,
           recurring_consent_currency: 'ZAR',
         }] };
       }
