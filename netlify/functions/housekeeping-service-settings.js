@@ -33,10 +33,6 @@ exports.handler = async (event) => {
       const scope = resolveBusinessId(gate.principal, event.queryStringParameters?.businessId || null);
       if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
       const businessId = scope.businessId;
-    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
-    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
-    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
-
       const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
       const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
       if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
@@ -57,6 +53,9 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const allowed = ['warning_minutes', 'final_countdown_seconds', 'voice_enabled', 'sound_enabled', 'allow_pause'];
     const payload = { business_id: businessId, updated_at: new Date().toISOString() };
     for (const keyName of allowed) if (body[keyName] !== undefined) payload[keyName] = body[keyName];
