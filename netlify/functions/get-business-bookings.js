@@ -104,6 +104,14 @@ export const handler = async (event) => {
       includeFacets
     } = q;
 
+    if (restrictedMode && (startDate || endDate || status || province || city || country || search)) {
+      return createResponse(403, {
+        success: false,
+        error: 'Only the unfiltered dashboard overview is available during the restricted-access period.',
+        code: 'SUBSCRIPTION_RESTRICTED'
+      });
+    }
+
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
     if (!supabaseUrl || !supabaseKey) return createResponse(500, { success: false, error: 'Server configuration error' });
