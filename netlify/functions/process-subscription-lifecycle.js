@@ -222,6 +222,78 @@ async function createPeachCharge(business, attempt, amountMinor, currency, perio
   return { outcome: 'unknown', paymentId, providerStatus: status || `HTTP_${response.status}`, code: data.error_code || null, message: data.error_message || 'Peach response was inconclusive; reconciliation is required' };
 }
 
+async function reconcileExistingAttempt(business, attempt, periodStart, now) {
+  if (!attempt.provider_payment_id) {
+    return { action: 'reconciliation_required', attempt: attempt.attempt_number, reason: 'provider_payment_id_missing' };
+  }
+
+  try {
+    const { apiKey, baseUrl } = peachConfig();
+    const response = await fetch(`${baseUrl}/api/payments/${encodeURIComponent(attempt.provider_payment_id)}?force_sync=true`, {
+      headers: { 'api-key': apiKey, Accept: 'application/json' }
+    });
+    const payment = await response.json().catch(() => ({}));
+    if (!response.ok) return { action: 'reconciliation_required', attempt: attempt.attempt_number };
+    const status = String(payment.status || payment.payment_status || '').toLowerCase();
+
+    if (status === 'succeeded') {
+      const nextDue = nextPeriodDate(periodStart, business.billing_cycle);
+      await updateAttempt(attempt.id, {
+        status: 'succeeded',
+        provider_status: status,
+        completed_at: now.toISOString(),
+        next_retry_at: null,
+        error_code: null,
+        error_message: null,
+      });
+      await patchBusiness(business.id, {
+        subscription_status: 'active',
+        payment_status: 'paid',
+        payment_failure_count: 0,
+        payment_last_error: null,
+        payment_grace_ends_at: null,
+        payment_restricted_at: null,
+        payment_due_date: nextDue,
+        next_billing_date: nextDue,
+        last_payment_date: now.toISOString(),
+        trial_end: null,
+      });
+      return { action: 'reconciled_success', paymentId: attempt.provider_payment_id };
+    }
+
+    if (['failed', 'cancelled', 'canceled'].includes(status)) {
+      const retryDelay = RETRY_DELAY_DAYS[Number(attempt.attempt_number) - 1];
+      const nextRetryAt = Number(attempt.attempt_number) < MAX_ATTEMPTS ? addDays(now, retryDelay) : null;
+      const message = String(payment.error_message || 'Peach confirmed that the recurring payment failed').slice(0, 500);
+      await updateAttempt(attempt.id, {
+        status: 'failed',
+        provider_status: status,
+        completed_at: now.toISOString(),
+        next_retry_at: nextRetryAt,
+        error_code: payment.error_code || 'PEACH_PAYMENT_FAILED',
+        error_message: message,
+      });
+      const graceEndsAt = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
+      await patchBusiness(business.id, {
+        subscription_status: 'checkin_only',
+        payment_status: 'failed',
+        payment_failure_count: Number(business.payment_failure_count || 0) + 1,
+        payment_last_error: message,
+        payment_grace_ends_at: graceEndsAt,
+        payment_restricted_at: business.payment_restricted_at || now.toISOString(),
+        payment_attempted_at: now.toISOString(),
+      });
+      return { action: 'reconciled_failure', nextRetryAt };
+    }
+
+    await updateAttempt(attempt.id, { provider_status: status || 'unknown' });
+    return { action: 'awaiting_provider', attempt: attempt.attempt_number, providerStatus: status || 'unknown' };
+  } catch (error) {
+    console.error('[subscription-lifecycle] Payment reconciliation failed:', error?.message || error);
+    return { action: 'reconciliation_required', attempt: attempt.attempt_number };
+  }
+}
+
 async function processCharge(business, periodStart, now) {
   const plan = normalizePlanId(business.current_plan || business.subscription_tier);
   const pricing = getPlanPricing(plan, business.billing_cycle || 'monthly', business.total_rooms);
@@ -258,7 +330,9 @@ async function processCharge(business, periodStart, now) {
     });
     return { action: 'reconciliation_required', attempt: latest.attempt_number };
   }
-  if (latest?.status === 'unknown' || latest?.status === 'pending') return { action: 'reconciliation_required', attempt: latest.attempt_number };
+  if (latest?.status === 'unknown' || latest?.status === 'pending') {
+    return reconcileExistingAttempt(business, latest, periodStart, now);
+  }
   if (latest?.status === 'failed') {
     if (latest.attempt_number >= MAX_ATTEMPTS) return { action: 'retry_limit_reached' };
     const retryAt = asDate(latest.next_retry_at);
