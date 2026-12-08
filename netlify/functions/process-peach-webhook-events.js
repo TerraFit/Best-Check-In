@@ -195,10 +195,18 @@ async function claimEvent(event) {
   if (attempts >= 5) return false;
   const now = new Date();
   if (currentStatus === 'failed' && event.next_retry_at && new Date(event.next_retry_at) > now) return false;
-  if (!['received', 'failed'].includes(currentStatus)) return false;
+
+  let claimFilter = `id=eq.${event.id}&processing_status=eq.${currentStatus}`;
+  if (currentStatus === 'processing') {
+    const startedAt = event.processing_started_at ? new Date(event.processing_started_at) : null;
+    if (!startedAt || now.getTime() - startedAt.getTime() < 15 * 60 * 1000) return false;
+    claimFilter += `&processing_started_at=eq.${encodeURIComponent(event.processing_started_at)}`;
+  } else if (!['received', 'failed'].includes(currentStatus)) {
+    return false;
+  }
 
   const response = await supabase(
-    `peach_webhook_events?id=eq.${event.id}&processing_status=eq.${currentStatus}`,
+    `peach_webhook_events?${claimFilter}`,
     {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
