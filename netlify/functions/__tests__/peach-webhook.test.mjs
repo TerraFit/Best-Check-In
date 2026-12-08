@@ -31,19 +31,23 @@ test('Peach verificationCode probe receives 200 and is not treated as a payment'
   assert.deepEqual(JSON.parse(result.body), { received: true });
 });
 
-test('unsigned payload without an event ID is rejected as malformed', async () => {
+test('unsigned payload with valid authentication but no event ID is rejected as malformed', async () => {
   const original = process.env.PEACH_WEBHOOK_SECRET;
+  const originalToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
   delete process.env.PEACH_WEBHOOK_SECRET;
+  process.env.PEACH_WEBHOOK_AUTH_TOKEN = 'unit-test-webhook-token';
   try {
     const result = await handler({
       httpMethod: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-fastcheckin-webhook-token': 'unit-test-webhook-token' },
       body: JSON.stringify({ status: 'Succeeded' }),
     });
     assert.equal(result.statusCode, 400);
   } finally {
     if (original === undefined) delete process.env.PEACH_WEBHOOK_SECRET;
     else process.env.PEACH_WEBHOOK_SECRET = original;
+    if (originalToken === undefined) delete process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+    else process.env.PEACH_WEBHOOK_AUTH_TOKEN = originalToken;
   }
 });
 
@@ -94,14 +98,14 @@ test('signed webhook is persisted before it receives a 200 acknowledgement', asy
 });
 
 
-test('Orchestration webhook event is persisted using event_id without Checkout HMAC headers', async () => {
+test('Orchestration webhook event is persisted only with the configured shared header token', async () => {
   const originalSecret = process.env.PEACH_WEBHOOK_SECRET;
   const originalToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
   const originalUrl = process.env.SUPABASE_URL;
   const originalKey = process.env.SUPABASE_SERVICE_KEY;
   const originalFetch = global.fetch;
   delete process.env.PEACH_WEBHOOK_SECRET;
-  delete process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+  process.env.PEACH_WEBHOOK_AUTH_TOKEN = 'unit-test-webhook-token';
   process.env.SUPABASE_URL = 'https://supabase.example';
   process.env.SUPABASE_SERVICE_KEY = 'service-test-key';
 
@@ -117,7 +121,7 @@ test('Orchestration webhook event is persisted using event_id without Checkout H
   try {
     const result = await handler({
       httpMethod: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-fastcheckin-webhook-token': 'unit-test-webhook-token' },
       body: JSON.stringify({
         event_id: 'evt-orchestration-test',
         event_type: 'payment_succeeded',
