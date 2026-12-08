@@ -32,6 +32,14 @@ exports.handler = async (event) => {
       const scope = resolveBusinessId(gate.principal, event.queryStringParameters?.businessId || null);
       if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ success: false, error: scope.error }) };
       const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
+      const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+      const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+      if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
       const res = await fetch(`${supabaseUrl}/rest/v1/housekeeping_service_targets?business_id=eq.${encodeURIComponent(businessId)}&active=eq.true&select=*&order=service_type.asc,room_type.asc.nullsfirst`, { headers: read });
       if (!res.ok) {
         const text = await res.text();
