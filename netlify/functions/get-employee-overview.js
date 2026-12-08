@@ -70,6 +70,6 @@ export const handler=async(event)=>{
       if(permissions.has('canViewGuestFoodRestrictions')&&!restrictedMode) out.food_restrictions=restriction;
       return out;
     };
-    return response(200,{success:true,date:today,subscriptionStatus,restrictedMode,capabilities:{guestOverview:true,guestPhone:permissions.has('canViewGuestPhone'),foodRestrictions:permissions.has('canViewGuestFoodRestrictions')&&!restrictedMode,foodRestrictionIndicator:canShowRestrictionIndicator,frontDeskActions:!restrictedMode&&permissions.has('canCheckGuestsIn')&&permissions.has('canAllocateRooms')},arrivals:(rawArrivals||[]).map(project),stayovers:(rawStayovers||[]).map(project),departures:(rawDepartures||[]).map(project)});
+    return response(200,{success:true,date:today,subscriptionStatus,restrictedMode,capabilities:{guestOverview:true,guestPhone:permissions.has('canViewGuestPhone'),foodRestrictions:permissions.has('canViewGuestFoodRestrictions')&&!restrictedMode,foodRestrictionIndicator:canShowRestrictionIndicator,guestCheckIn:subscriptionStatus!=='restricted'&&permissions.has('canCheckGuestsIn'),frontDeskActions:!restrictedMode&&permissions.has('canCheckGuestsIn')&&permissions.has('canAllocateRooms')},arrivals:(rawArrivals||[]).map(project),stayovers:(rawStayovers||[]).map(project),departures:(rawDepartures||[]).map(project)});
   }catch(error){console.error('get-employee-overview error:',error);return response(500,{error:'Unable to load employee overview'});}
 };
