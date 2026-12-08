@@ -266,6 +266,12 @@ export default function BusinessRegistration() {
   // Phase 3: Waiver
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [recurringConsentAccepted, setRecurringConsentAccepted] = useState(false);
+
+  // Any change to the plan, room capacity or billing cycle changes the amount
+  // or frequency being authorised, so require a fresh affirmative selection.
+  useEffect(() => {
+    setRecurringConsentAccepted(false);
+  }, [selectedPlanId, roomsCount, billingCycle]);
   const [captchaText, setCaptchaText] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
 
