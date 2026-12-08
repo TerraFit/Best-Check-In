@@ -45,7 +45,7 @@ function isSuccess(status) {
 }
 
 function isFailure(status) {
-  return status.includes('failed') || status === 'failure' || status.includes('declined') || status.includes('cancelled');
+  return status.includes('failed') || status === 'failure' || status.includes('declined') || status.includes('cancelled') || status.includes('canceled');
 }
 
 function nextPeriodDate(periodStart, cycle) {
