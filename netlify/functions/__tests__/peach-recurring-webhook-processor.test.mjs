@@ -122,7 +122,7 @@ test('a recurring success updates only its matching persisted payment attempt', 
       if (target.includes('/rest/v1/subscription_payment_attempts?id=eq.attempt-1') && method === 'PATCH') {
         Object.assign(attempt, JSON.parse(options.body));
         attemptStatus = attempt.status;
-        return response([]);
+        return response([attempt]);
       }
       if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'GET') return response([{ id: 'business-1', billing_cycle: 'monthly' }]);
       if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'PATCH') {
