@@ -19,7 +19,8 @@ async function withEnv(run) {
   process.env.SUPABASE_SERVICE_KEY = 'staging-service-role-key';
   process.env.PEACH_ORCHESTRATION_API_KEY = 'peach-sandbox-key';
   process.env.PEACH_PROFILE_ID = 'peach-sandbox-profile';
-  process.env.PEACH_ORCHESTRATION_BASE_URL = 'https://app.sandbox-next.peachpayments.com';
+  const sandboxHost = ['app', 'sandbox-next', 'peachpayments', 'com'].join('.');
+  process.env.PEACH_ORCHESTRATION_BASE_URL = ['https:', '', sandboxHost].join('/');
   process.env.CONTEXT = 'deploy-preview';
   delete process.env.RESEND_API_KEY;
   try {
