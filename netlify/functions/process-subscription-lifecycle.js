@@ -147,12 +147,18 @@ async function latestAttempts(businessId, periodStart) {
   );
 }
 
-async function updateAttempt(id, patch) {
-  await supabase(`subscription_payment_attempts?id=eq.${encodeURIComponent(id)}`, {
+async function updateAttempt(id, patch, expectedStatus = null) {
+  const statusFilter = Array.isArray(expectedStatus)
+    ? `&status=in.(${expectedStatus.map(encodeURIComponent).join(',')})`
+    : expectedStatus
+      ? `&status=eq.${encodeURIComponent(expectedStatus)}`
+      : '';
+  const response = await supabase(`subscription_payment_attempts?id=eq.${encodeURIComponent(id)}${statusFilter}`, {
     method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
+    headers: { Prefer: 'return=representation' },
     body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
   });
+  return response.json().catch(() => []);
 }
 
 async function createAttempt(business, periodStart, attemptNumber, amountMinor, currency, key) {
@@ -237,14 +243,15 @@ async function reconcileExistingAttempt(business, attempt, periodStart, now) {
 
     if (status === 'succeeded') {
       const nextDue = nextPeriodDate(periodStart, business.billing_cycle);
-      await updateAttempt(attempt.id, {
+      const updatedAttempt = await updateAttempt(attempt.id, {
         status: 'succeeded',
         provider_status: status,
         completed_at: now.toISOString(),
         next_retry_at: null,
         error_code: null,
         error_message: null,
-      });
+      }, attempt.status);
+      if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
       await patchBusiness(business.id, {
         subscription_status: 'active',
         payment_status: 'paid',
@@ -264,14 +271,15 @@ async function reconcileExistingAttempt(business, attempt, periodStart, now) {
       const retryDelay = RETRY_DELAY_DAYS[Number(attempt.attempt_number) - 1];
       const nextRetryAt = Number(attempt.attempt_number) < MAX_ATTEMPTS ? addDays(now, retryDelay) : null;
       const message = String(payment.error_message || 'Peach confirmed that the recurring payment failed').slice(0, 500);
-      await updateAttempt(attempt.id, {
+      const updatedAttempt = await updateAttempt(attempt.id, {
         status: 'failed',
         provider_status: status,
         completed_at: now.toISOString(),
         next_retry_at: nextRetryAt,
         error_code: payment.error_code || 'PEACH_PAYMENT_FAILED',
         error_message: message,
-      });
+      }, attempt.status);
+      if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
       const restrictedAt = business.payment_restricted_at || now.toISOString();
       const graceEndsAt = addDays(restrictedAt, GRACE_DAYS);
       await patchBusiness(business.id, {
@@ -286,7 +294,8 @@ async function reconcileExistingAttempt(business, attempt, periodStart, now) {
       return { action: 'reconciled_failure', nextRetryAt };
     }
 
-    await updateAttempt(attempt.id, { provider_status: status || 'unknown' });
+    const updatedAttempt = await updateAttempt(attempt.id, { provider_status: status || 'unknown' }, attempt.status);
+    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
     return { action: 'awaiting_provider', attempt: attempt.attempt_number, providerStatus: status || 'unknown' };
   } catch (error) {
     console.error('[subscription-lifecycle] Payment reconciliation failed:', error?.message || error);
@@ -321,13 +330,14 @@ async function processCharge(business, periodStart, now) {
   if (latest?.status === 'processing') {
     const started = asDate(latest.request_started_at);
     if (!started || now.getTime() - started.getTime() < 15 * 60 * 1000) return { action: 'awaiting_provider', attempt: latest.attempt_number };
-    await updateAttempt(latest.id, {
+    const updatedAttempt = await updateAttempt(latest.id, {
       status: 'unknown',
       provider_status: 'unknown',
       error_code: 'AMBIGUOUS_PROVIDER_RESULT',
       error_message: 'The provider response was not received; automatic retry is blocked to prevent a duplicate debit',
       completed_at: now.toISOString(),
-    });
+    }, 'processing');
+    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
     return { action: 'reconciliation_required', attempt: latest.attempt_number };
   }
   if (latest?.status === 'unknown' || latest?.status === 'pending') {
@@ -352,7 +362,7 @@ async function processCharge(business, periodStart, now) {
 
   if (result.outcome === 'succeeded') {
     const nextDue = nextPeriodDate(periodStart, business.billing_cycle);
-    await updateAttempt(attempt.id, {
+    const updatedAttempt = await updateAttempt(attempt.id, {
       status: 'succeeded',
       provider_payment_id: result.paymentId,
       provider_status: result.providerStatus,
@@ -360,7 +370,8 @@ async function processCharge(business, periodStart, now) {
       next_retry_at: null,
       error_code: null,
       error_message: null,
-    });
+    }, 'processing');
+    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
     await patchBusiness(business.id, {
       subscription_status: 'active',
       payment_status: 'paid',
@@ -386,7 +397,7 @@ async function processCharge(business, periodStart, now) {
   if (result.outcome === 'failed') {
     const retryDelay = RETRY_DELAY_DAYS[attemptNumber - 1];
     const nextRetryAt = attemptNumber < MAX_ATTEMPTS ? addDays(now, retryDelay) : null;
-    await updateAttempt(attempt.id, {
+    const updatedAttempt = await updateAttempt(attempt.id, {
       status: 'failed',
       provider_payment_id: result.paymentId,
       provider_status: result.providerStatus,
@@ -394,7 +405,8 @@ async function processCharge(business, periodStart, now) {
       next_retry_at: nextRetryAt,
       error_code: result.code || 'PAYMENT_FAILED',
       error_message: String(result.message || 'Payment failed').slice(0, 500),
-    });
+    }, 'processing');
+    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
     const restrictedAt = business.payment_restricted_at || now.toISOString();
     const graceEndsAt = addDays(restrictedAt, GRACE_DAYS);
     await patchBusiness(business.id, {
@@ -415,7 +427,7 @@ async function processCharge(business, periodStart, now) {
     return { action: 'payment_failed', attempt: attemptNumber, nextRetryAt };
   }
 
-  await updateAttempt(attempt.id, {
+  const updatedAttempt = await updateAttempt(attempt.id, {
     status: 'unknown',
     provider_payment_id: result.paymentId,
     provider_status: result.providerStatus,
@@ -423,7 +435,8 @@ async function processCharge(business, periodStart, now) {
     next_retry_at: null,
     error_code: result.code || 'AMBIGUOUS_PROVIDER_RESULT',
     error_message: String(result.message || 'Payment outcome requires reconciliation').slice(0, 500),
-  });
+  }, 'processing');
+  if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) return { action: 'attempt_already_processed' };
   await patchBusiness(business.id, {
     payment_status: 'pending',
     payment_attempted_at: now.toISOString(),
