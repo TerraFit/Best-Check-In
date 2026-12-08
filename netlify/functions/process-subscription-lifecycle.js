@@ -119,8 +119,8 @@ function billingEmail(business, title, message) {
 }
 
 async function beginRestrictedPeriod(business, now, reason) {
-  const graceEnd = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
   const restrictedAt = business.payment_restricted_at || now.toISOString();
+  const graceEnd = addDays(restrictedAt, GRACE_DAYS);
   await patchBusiness(business.id, {
     subscription_status: 'checkin_only',
     payment_status: reason === 'cancelled' ? 'cancelled' : 'failed',
@@ -272,14 +272,15 @@ async function reconcileExistingAttempt(business, attempt, periodStart, now) {
         error_code: payment.error_code || 'PEACH_PAYMENT_FAILED',
         error_message: message,
       });
-      const graceEndsAt = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
+      const restrictedAt = business.payment_restricted_at || now.toISOString();
+      const graceEndsAt = addDays(restrictedAt, GRACE_DAYS);
       await patchBusiness(business.id, {
         subscription_status: 'checkin_only',
         payment_status: 'failed',
         payment_failure_count: Number(business.payment_failure_count || 0) + 1,
         payment_last_error: message,
         payment_grace_ends_at: graceEndsAt,
-        payment_restricted_at: business.payment_restricted_at || now.toISOString(),
+        payment_restricted_at: restrictedAt,
         payment_attempted_at: now.toISOString(),
       });
       return { action: 'reconciled_failure', nextRetryAt };
@@ -394,8 +395,8 @@ async function processCharge(business, periodStart, now) {
       error_code: result.code || 'PAYMENT_FAILED',
       error_message: String(result.message || 'Payment failed').slice(0, 500),
     });
-    const graceEndsAt = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
     const restrictedAt = business.payment_restricted_at || now.toISOString();
+    const graceEndsAt = addDays(restrictedAt, GRACE_DAYS);
     await patchBusiness(business.id, {
       subscription_status: 'checkin_only',
       payment_status: 'failed',
