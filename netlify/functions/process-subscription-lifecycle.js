@@ -186,7 +186,6 @@ async function createPeachCharge(business, attempt, amountMinor, currency, perio
       amount: amountMinor,
       currency,
       customer_id: business.payment_customer_id,
-      off_session: true,
       confirm: true,
       capture_method: 'automatic',
       recurring_details: { mandate_id: business.payment_mandate_id },
