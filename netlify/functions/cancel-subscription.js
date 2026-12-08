@@ -94,7 +94,7 @@ export const handler = async (event) => {
       success: true,
       cancelledAt: now,
       effectiveAt,
-      message: 'Automatic renewal has been cancelled. No further subscription charge will be submitted. Current access continues until the end of the current trial or paid period; the 60-day restricted-access period begins then.',
+      message: 'Automatic renewal has been cancelled. No future scheduled subscription charge will be submitted. A payment already submitted to Peach may still complete. Current access continues until the end of the current trial or paid period; the 60-day restricted-access period begins then.',
     });
   } catch (error) {
     console.error('[cancel-subscription] Error:', error?.message || error);
