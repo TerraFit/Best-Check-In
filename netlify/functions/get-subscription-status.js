@@ -17,7 +17,7 @@ export const handler = async function (event) {
     const principal = authentication.principal;
     const authorized = ['super_admin', 'platform'].includes(principal.actorType)
       ? requirePlatformPermission(principal, 'platform:subscriptions:read')
-      : requireBusinessPermission(principal, 'canManageSettings');
+      : (requireBusinessPermission(principal, 'canManageSettings') || requireBusinessPermission(principal, 'canViewDashboard'));
     if (!authorized) return authFailure({ ok: false, status: 403, error: 'Missing permission to view subscription status' }, headers);
 
     const tenant = resolveTenant(principal, businessId);
