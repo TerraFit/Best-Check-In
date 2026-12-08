@@ -90,7 +90,7 @@ export const handler = async function (event) {
         cancellationEffectiveAt: business.subscription_cancelled_at
           ? ((status === 'trial' || status === 'trialing') ? business.trial_end : (business.payment_due_date || business.next_billing_date || null))
           : null,
-        canCancel: business.auto_renew_enabled === true && ['trial', 'trialing', 'active'].includes(status),
+        canCancel: business.auto_renew_enabled === true && ['trial', 'trialing', 'active', 'checkin_only', 'past_due'].includes(status),
         paymentFailureCount: Number(business.payment_failure_count || 0),
         paymentLastError: business.payment_last_error || null,
         paymentStatus: business.payment_status || null,
