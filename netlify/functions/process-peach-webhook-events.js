@@ -153,7 +153,8 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
     );
     const business = businesses?.[0];
     if (business) {
-      const graceEnd = business.payment_grace_ends_at || new Date(now.getTime() + 60 * 86400000).toISOString();
+      const restrictedAt = business.payment_restricted_at || now.toISOString();
+      const graceEnd = new Date(new Date(restrictedAt).getTime() + 60 * 86400000).toISOString();
       await supabase(`businesses?id=eq.${encodeURIComponent(businessId)}`, {
         method: 'PATCH',
         headers: { Prefer: 'return=minimal' },
@@ -163,7 +164,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
           payment_failure_count: Number(business.payment_failure_count || 0) + 1,
           payment_last_error: errorMessage,
           payment_grace_ends_at: graceEnd,
-          payment_restricted_at: business.payment_restricted_at || now.toISOString(),
+          payment_restricted_at: restrictedAt,
           payment_attempted_at: now.toISOString(),
           updated_at: now.toISOString(),
         }),
