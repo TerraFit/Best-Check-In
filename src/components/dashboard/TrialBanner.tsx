@@ -37,13 +37,15 @@ export function TrialBanner({ subscriptionStatus, trialDaysLeft, trialEnd }: Tri
 
   if (status === 'restricted') {
     return (
-      <div className="fixed inset-0 z-[100] bg-stone-900/95 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full bg-white rounded-2xl shadow-2xl p-8 text-center">
-          <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-stone-900 mb-3">Your FastCheckIn account is restricted</h1>
-          <p className="text-stone-600 mb-2">Your subscription payment remains outstanding.</p>
-          <p className="text-sm text-stone-500 mb-6">Your data is safe. Resolve the payment issue to restore access to your account.</p>
-          <button onClick={() => navigate('/business/billing')} className="px-6 py-3 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600">Restore access →</button>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        <div className="rounded-lg border-l-4 border-red-500 bg-red-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold text-red-900">Your 60-day recovery period has ended.</p>
+              <p className="mt-1 text-sm text-red-800">New guest check-ins are paused. Your dashboard overview remains available and your records are retained. Restore billing to resume guest check-in and full operations.</p>
+            </div>
+            <button onClick={() => navigate('/business/billing')} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Restore access →</button>
+          </div>
         </div>
       </div>
     );
