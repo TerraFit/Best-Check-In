@@ -51,9 +51,21 @@ export const handler = async function(event) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    
+
     const encodedBookingId = encodeURIComponent(String(bookingId));
     const encodedBusinessId = encodeURIComponent(String(businessId));
+
+    const businessResponse = await fetch(
+      `${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&select=id,status,subscription_status&limit=1`,
+      { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, Accept: 'application/json' } }
+    );
+    if (!businessResponse.ok) return { statusCode: 502, headers, body: JSON.stringify({ error: 'Unable to verify check-in access' }) };
+    const businesses = await businessResponse.json();
+    const business = Array.isArray(businesses) ? businesses[0] : null;
+    if (!business || business.status !== 'approved') return { statusCode: 403, headers, body: JSON.stringify({ error: 'Guest check-in is not available for this establishment' }) };
+    if (business.subscription_status === 'restricted') {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: 'Guest check-in is paused because the 60-day recovery period has ended.', code: 'SUBSCRIPTION_RESTRICTED' }) };
+    }
 
     // This endpoint remains anonymous because it is called during guest
     // check-in. Profile mutation is nevertheless bound to the authoritative
