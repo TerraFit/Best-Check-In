@@ -16,7 +16,7 @@ export const handler = async (event) => {
   const scope = resolveTenant(gate.principal,event.queryStringParameters?.businessId || null);
   if (!scope.ok) return { statusCode:scope.status, headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify({success:false,error:scope.error}) };
   const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
-  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(subscriptionDenied.body) };
 
   const qs=event.queryStringParameters||{};
   const bookingId=qs.bookingId ? String(qs.bookingId) : null;
