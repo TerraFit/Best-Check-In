@@ -410,7 +410,7 @@ async function processCharge(business, periodStart, now) {
       business,
       `payment-failed:${periodStart}:${attemptNumber}`,
       'We could not process your FastCheckIn subscription payment',
-      billingEmail(business, 'Payment needs attention', `We could not process your subscription payment. Your overview and guest check-in remain available during the 60-day recovery period, until ${new Date(graceEndsAt).toLocaleDateString('en-ZA')}. Other operational features are restricted. Please contact support or update your payment method. ${nextRetryAt ? `We will retry automatically on or after ${new Date(nextRetryAt).toLocaleDateString('en-ZA')}.` : 'Automatic retries have ended.'}`),
+      billingEmail(business, 'Payment needs attention', `We could not process your subscription payment. Your overview and guest check-in remain available during the 60-day recovery period, until ${new Date(graceEndsAt).toLocaleDateString('en-ZA')}. Other operational features are restricted. Please contact FastCheckIn support to arrange payment recovery. ${nextRetryAt ? `We will retry automatically on or after ${new Date(nextRetryAt).toLocaleDateString('en-ZA')}.` : 'Automatic retries have ended.'}`),
     );
     return { action: 'payment_failed', attempt: attemptNumber, nextRetryAt };
   }
