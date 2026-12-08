@@ -3,6 +3,7 @@
 // Filters (status, province, city, country, search) applied at DB level BEFORE pagination.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -76,6 +77,8 @@ export const handler = async (event) => {
   const scope = resolveTenant(actor.principal, q.businessId || null);
   if (!scope.ok) return authFailure(scope, headers);
   const targetBusinessId = scope.businessId;
+  const subscriptionDenied = await assertSubscriptionAccess(targetBusinessId, 'bookings');
+  if (subscriptionDenied) return createResponse(subscriptionDenied.statusCode, subscriptionDenied.body);
 
   try {
     const {
