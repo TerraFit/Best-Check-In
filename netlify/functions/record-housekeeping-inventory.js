@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import { Resend } from 'resend';
 
 const { requireBusinessActor, resolveTenant, requirePermission } = auth;
@@ -14,6 +15,8 @@ export const handler = async (event) => {
   if(!allowed(gate.principal))return response(403,headers,{success:false,error:'Missing housekeeping permission'});
   if(!body.sessionId || !Array.isArray(body.items) || !body.items.length)return response(400,headers,{success:false,error:'sessionId and at least one inventory item are required'});
   const scope=resolveTenant(gate.principal,body.businessId||null); if(!scope.ok)return response(scope.status,headers,{success:false,error:scope.error});
+  const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
   const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_KEY; if(!url||!key)return response(500,headers,{success:false,error:'Server configuration error'});
   const read={apikey:key,Authorization:'Bearer '+key,Accept:'application/json'}, write={...read,'Content-Type':'application/json',Prefer:'return=representation'}; const q=encodeURIComponent;
   try {
