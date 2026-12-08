@@ -33,10 +33,6 @@ exports.handler = async (event) => {
       const scope = resolveBusinessId(gate.principal, event.queryStringParameters?.businessId || null);
       if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
       const businessId = scope.businessId;
-    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
-    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
-    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
-
       const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
       const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
       if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
@@ -54,6 +50,9 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     if (body.policy !== undefined && !VALID_POLICIES.has(body.policy)) {
       return response(400, { success: false, error: `Invalid policy "${body.policy}". Allowed values: eco, standard, premium, custom` });
     }
