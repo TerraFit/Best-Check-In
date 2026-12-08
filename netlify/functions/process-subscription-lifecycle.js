@@ -353,6 +353,30 @@ async function processCharge(business, periodStart, now) {
   const key = idempotencyKey(business.id, periodStart, attemptNumber);
   const attempt = await createAttempt(business, periodStart, attemptNumber, amountMinor, currency, key);
 
+  // Re-read the cancellation flag immediately before contacting Peach. This
+  // closes the gap between the scheduler's initial business read and debit.
+  const currentRows = await rows(
+    `businesses?id=eq.${encodeURIComponent(business.id)}&select=id,auto_renew_enabled,subscription_cancelled_at,payment_mandate_id,payment_customer_id&limit=1`
+  );
+  const currentBusiness = currentRows?.[0];
+  if (
+    !currentBusiness ||
+    currentBusiness.auto_renew_enabled !== true ||
+    currentBusiness.subscription_cancelled_at ||
+    currentBusiness.payment_mandate_id !== business.payment_mandate_id ||
+    currentBusiness.payment_customer_id !== business.payment_customer_id
+  ) {
+    const cancelledAttempt = await updateAttempt(attempt.id, {
+      status: 'cancelled',
+      completed_at: now.toISOString(),
+      next_retry_at: null,
+      error_code: 'SUBSCRIPTION_CANCELLED_BEFORE_DEBIT',
+      error_message: 'Automatic renewal was disabled before the Peach debit request was submitted',
+    }, 'processing');
+    if (!Array.isArray(cancelledAttempt) || cancelledAttempt.length !== 1) return { action: 'attempt_already_processed' };
+    return { action: 'cancelled_before_charge' };
+  }
+
   let result;
   try {
     result = await createPeachCharge(business, attempt, amountMinor, currency, periodStart);
