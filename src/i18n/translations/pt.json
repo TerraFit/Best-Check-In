@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Parque de campismo",
   "reg_establishment_resort": "Resort",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Alojamento independente"
+  "reg_establishment_self_catering": "Alojamento independente",
+  "reg_recurring_consent_heading": "Autorização para pagamentos recorrentes da subscrição",
+  "reg_recurring_consent_terms": "Autorizo a Aemara Group (FastCheckIn) a cobrar automaticamente o valor da subscrição selecionada após o fim do meu período experimental gratuito de 14 dias. O período experimental começa às 00:00, hora da África do Sul, no dia seguinte à aprovação da minha candidatura. Depois disso, o valor será cobrado mensal ou anualmente, de acordo com o ciclo de faturação selecionado, até eu cancelar.",
+  "reg_recurring_consent_fee": "O valor atual da subscrição é R{amount} por {period}, cobrado em ZAR. Não será cobrado qualquer valor durante a validação do cartão ou o período experimental gratuito. Pode cancelar a qualquer momento antes da próxima cobrança agendada nas definições de faturação.",
+  "reg_recurring_consent_checkbox": "Li e aceito expressamente estes termos de pagamento recorrente e autorizo a FastCheckIn a debitar o meu cartão guardado em conformidade.",
+  "reg_recurring_consent_required": "Confirme a autorização para pagamentos recorrentes antes de continuar.",
+  "reg_recurring_period_month": "mês",
+  "reg_recurring_period_year": "ano"
 }
