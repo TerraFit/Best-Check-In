@@ -165,3 +165,49 @@ test('Orchestration webhook event is persisted only with the configured shared h
     if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = originalKey;
   }
 });
+
+test('Orchestration webhook rejects an incorrect shared header token without persisting', async () => {
+  const originalToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SERVICE_KEY;
+  const originalFetch = global.fetch;
+
+  process.env.PEACH_WEBHOOK_AUTH_TOKEN = 'unit-test-webhook-token';
+  process.env.SUPABASE_URL = 'https://supabase.example';
+  process.env.SUPABASE_SERVICE_KEY = 'service-test-key';
+
+  let persisted = false;
+  global.fetch = async () => {
+    persisted = true;
+    throw new Error('Should not persist an unauthenticated event');
+  };
+
+  try {
+    const result = await handler({
+      httpMethod: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-fastcheckin-webhook-token': 'incorrect-test-token',
+      },
+      body: JSON.stringify({
+        event_id: 'evt-wrong-token-test',
+        event_type: 'payment_succeeded',
+        content: { status: 'Succeeded' },
+      }),
+    });
+
+    assert.equal(result.statusCode, 401);
+    assert.equal(persisted, false);
+  } finally {
+    global.fetch = originalFetch;
+
+    if (originalToken === undefined) delete process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+    else process.env.PEACH_WEBHOOK_AUTH_TOKEN = originalToken;
+
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = originalUrl;
+
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_KEY;
+    else process.env.SUPABASE_SERVICE_KEY = originalKey;
+  }
+});
