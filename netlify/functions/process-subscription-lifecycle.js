@@ -90,7 +90,7 @@ function idempotencyKey(businessId, periodStart, attemptNumber) {
 }
 
 function connectorReference(key) {
-  return `fci_${key.slice(0, 28)}`;
+  return `fci_${key.slice(0, 12)}`;
 }
 
 async function sendOnce(business, eventKey, subject, html) {
