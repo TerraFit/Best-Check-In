@@ -123,7 +123,7 @@ async function beginRestrictedPeriod(business, now, reason) {
   const graceEnd = addDays(restrictedAt, GRACE_DAYS);
   await patchBusiness(business.id, {
     subscription_status: 'checkin_only',
-    payment_status: reason === 'cancelled' ? 'cancelled' : 'failed',
+    payment_status: reason === 'cancelled' ? 'cancelled' : reason === 'consent_required' ? 'pending' : 'failed',
     payment_restricted_at: restrictedAt,
     payment_grace_ends_at: graceEnd,
     payment_last_error: reason === 'cancelled' ? 'Subscription cancelled; automatic renewal disabled' : (business.payment_last_error || 'Payment requires attention'),
@@ -131,11 +131,11 @@ async function beginRestrictedPeriod(business, now, reason) {
   await sendOnce(
     business,
     `restricted-start:${restrictedAt}`,
-    reason === 'cancelled' ? 'Your FastCheckIn subscription has been cancelled' : 'Your FastCheckIn payment needs attention',
+    reason === 'cancelled' ? 'Your FastCheckIn subscription has been cancelled' : reason === 'consent_required' ? 'FastCheckIn billing authorisation is required' : 'Your FastCheckIn payment needs attention',
     billingEmail(
       business,
-      reason === 'cancelled' ? 'Subscription cancelled' : 'Payment needs attention',
-      `Automatic renewal is disabled. Your overview and guest check-in will remain available for 60 days, until ${new Date(graceEnd).toLocaleDateString('en-ZA')}. Other operational features are restricted during this period. At the end of the 60 days, new guest check-ins will also be paused. Your records will be retained.`
+      reason === 'cancelled' ? 'Subscription cancelled' : reason === 'consent_required' ? 'Billing authorisation required' : 'Payment needs attention',
+      `${reason === 'cancelled' ? 'Automatic renewal has been cancelled.' : reason === 'consent_required' ? 'We do not have recorded permission to charge your saved card automatically, so no subscription debit has been submitted.' : 'We could not complete the subscription payment.'} Your overview and guest check-in will remain available for 60 days, until ${new Date(graceEnd).toLocaleDateString('en-ZA')}. Other operational features are restricted during this period. At the end of the 60 days, new guest check-ins will also be paused. Your records will be retained.`
     ),
   );
   return { action: 'checkin_only', graceEndsAt: graceEnd };
@@ -481,9 +481,8 @@ async function processBusiness(business, now) {
   }
   if (due > now) return { action: isTrial ? 'trial_active' : 'not_due', dueAt: due.toISOString() };
 
-  if (business.auto_renew_enabled !== true || business.subscription_cancelled_at) {
-    return beginRestrictedPeriod(business, now, 'cancelled');
-  }
+  if (business.subscription_cancelled_at) return beginRestrictedPeriod(business, now, 'cancelled');
+  if (business.auto_renew_enabled !== true) return beginRestrictedPeriod(business, now, 'consent_required');
 
   return processCharge(business, due.toISOString(), now);
 }
