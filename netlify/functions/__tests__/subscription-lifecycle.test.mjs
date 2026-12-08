@@ -95,7 +95,7 @@ function makeFetch({ business, peachResponse, existingAttempts = [], peachGetRes
       const id = decodeURIComponent(target.split('id=eq.')[1].split('&')[0]);
       const row = attempts.find((item) => item.id === id);
       if (row) Object.assign(row, patch);
-      return response([]);
+      return response(row ? [row] : []);
     }
     if (target.includes('/rest/v1/businesses?id=') && method === 'PATCH') {
       const patch = JSON.parse(options.body);
