@@ -1,5 +1,6 @@
 // Record Lost & Found guest communication; optional Resend email.
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const CONTACT_METHODS = new Set(['email', 'sms', 'whatsapp', 'phone', 'in_person', 'other']);
@@ -14,6 +15,9 @@ export const handler = async (event) => {
   try {
     let b; try { b = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'Malformed JSON' }) }; }
     const t = resolveTenant(a.principal, b.businessId || b.business_id); if (!t.ok) return authFailure(t, headers);
+    const subscriptionDenied = await assertSubscriptionAccess(t.businessId, 'guest_details');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
     const itemId = b.itemId || b.item_id; if (!itemId) return { statusCode: 400, headers, body: JSON.stringify({ error: 'businessId and itemId required' }) };
     const method = b.method || 'email';
     if (!CONTACT_METHODS.has(method)) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid contact method' }) };
