@@ -1016,16 +1016,17 @@ export default function BusinessRegistration() {
                 <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600"><label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={waiverAccepted} onChange={(e) => setWaiverAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" /><span className="text-stone-300 text-sm">{t('reg_waiver_acceptance')}</span></label></div>
                 {selectedPlanId !== 'enterprise' && (
                   <div className="mb-6 p-4 rounded-lg border border-amber-500/50 bg-amber-500/10">
-                    <h3 className="font-semibold text-white mb-2">Recurring subscription authorisation</h3>
-                    <p className="text-sm text-stone-200">
-                      I authorise Aemara Group (FastCheckIn) to charge the selected subscription fee automatically after my 14-day free trial, which starts at 00:00 South African time on the day after my application is approved. The fee will then be charged at the selected billing interval (monthly or annually) until I cancel.
-                    </p>
+                    <h3 className="font-semibold text-white mb-2">{t('reg_recurring_consent_heading')}</h3>
+                    <p className="text-sm text-stone-200">{t('reg_recurring_consent_terms')}</p>
                     <p className="text-sm text-stone-300 mt-2">
-                      The current subscription fee is <strong className="text-white">R{(billingCycle === 'monthly' ? selectedPlan?.priceMonthly : selectedPlan?.priceYearly)?.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'} {billingCycle === 'monthly' ? 'per month' : 'per year'}</strong>, charged in ZAR. No subscription fee is charged during card validation or the free trial. I can cancel at any time before the next scheduled charge in my Billing settings.
+                      {t('reg_recurring_consent_fee', {
+                        amount: (billingCycle === 'monthly' ? selectedPlan?.priceMonthly : selectedPlan?.priceYearly)?.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00',
+                        period: billingCycle === 'monthly' ? t('reg_recurring_period_month') : t('reg_recurring_period_year')
+                      })}
                     </p>
                     <label className="mt-4 flex items-start gap-3 cursor-pointer">
                       <input type="checkbox" checked={recurringConsentAccepted} onChange={(e) => setRecurringConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
-                      <span className="text-sm text-white">I have read and expressly agree to these recurring payment terms and authorise FastCheckIn to debit my saved card accordingly.</span>
+                      <span className="text-sm text-white">{t('reg_recurring_consent_checkbox')}</span>
                     </label>
                   </div>
                 )}
