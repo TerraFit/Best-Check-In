@@ -126,16 +126,17 @@ export const handler = async (event) => {
   const configuredToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
   const suppliedToken = getHeader(headers, 'x-fastcheckin-webhook-token');
   const hasLegacySignature = Boolean(getHeader(headers, 'x-webhook-signature'));
-  if (configuredToken && !hasLegacySignature && !safeEqual(suppliedToken, configuredToken)) {
-    return response(401, { ok: false, error: 'Invalid webhook authentication' });
-  }
-
-  // Keep compatibility with legacy Checkout webhooks if the signing secret is
-  // configured. Orchestration payloads are identified by event_id/event_type.
   if (hasLegacySignature) {
     const secret = process.env.PEACH_WEBHOOK_SECRET;
     if (!secret || !verifyLegacyHmac({ headers, rawBody, secret })) {
       return response(401, { ok: false, error: 'Invalid webhook signature' });
+    }
+  } else {
+    // Fail closed: an Orchestration webhook must never be accepted without
+    // a configured shared header token.
+    if (!configuredToken) return response(503, { ok: false, error: 'Webhook authentication is not configured' });
+    if (!safeEqual(suppliedToken, configuredToken)) {
+      return response(401, { ok: false, error: 'Invalid webhook authentication' });
     }
   }
 
