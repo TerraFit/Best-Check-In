@@ -8,7 +8,7 @@ alter table public.businesses
   add column if not exists recurring_consent_ip inet,
   add column if not exists recurring_consent_user_agent text,
   add column if not exists recurring_consent_version text,
-  add column if not exists recurring_consent_amount integer,
+  add column if not exists recurring_consent_amount_minor_units integer,
   add column if not exists recurring_consent_currency text,
   add column if not exists subscription_cancelled_at timestamptz,
   add column if not exists subscription_cancellation_reason text,
@@ -26,8 +26,7 @@ alter table public.subscription_payment_attempts
   add column if not exists provider_response jsonb;
 
 create unique index if not exists subscription_payment_attempts_idempotency_key_uidx
-  on public.subscription_payment_attempts (idempotency_key)
-  where idempotency_key is not null;
+  on public.subscription_payment_attempts (idempotency_key);
 
 create index if not exists subscription_payment_attempts_retry_due_idx
   on public.subscription_payment_attempts (status, next_retry_at)
@@ -38,7 +37,8 @@ create index if not exists subscription_payment_attempts_retry_due_idx
 alter table public.peach_webhook_events
   add column if not exists processing_attempts integer not null default 0,
   add column if not exists next_retry_at timestamptz,
-  add column if not exists provider_payment_id text;
+  add column if not exists provider_payment_id text,
+  add column if not exists processing_started_at timestamptz;
 
 create index if not exists peach_webhook_events_retry_due_idx
   on public.peach_webhook_events (processing_status, next_retry_at)
