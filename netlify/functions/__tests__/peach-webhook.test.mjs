@@ -98,6 +98,32 @@ test('signed webhook is persisted before it receives a 200 acknowledgement', asy
 });
 
 
+test('Orchestration webhook without a configured token fails closed', async () => {
+  const originalToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SERVICE_KEY;
+  const originalFetch = global.fetch;
+  delete process.env.PEACH_WEBHOOK_AUTH_TOKEN;
+  process.env.SUPABASE_URL = 'https://supabase.example';
+  process.env.SUPABASE_SERVICE_KEY = 'service-test-key';
+  let persisted = false;
+  global.fetch = async () => { persisted = true; throw new Error('should not persist'); };
+  try {
+    const result = await handler({
+      httpMethod: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ event_id: 'evt-no-auth', event_type: 'payment_succeeded', content: { status: 'Succeeded' } }),
+    });
+    assert.equal(result.statusCode, 503);
+    assert.equal(persisted, false);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalToken === undefined) delete process.env.PEACH_WEBHOOK_AUTH_TOKEN; else process.env.PEACH_WEBHOOK_AUTH_TOKEN = originalToken;
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.SUPABASE_SERVICE_KEY; else process.env.SUPABASE_SERVICE_KEY = originalKey;
+  }
+});
+
 test('Orchestration webhook event is persisted only with the configured shared header token', async () => {
   const originalSecret = process.env.PEACH_WEBHOOK_SECRET;
   const originalToken = process.env.PEACH_WEBHOOK_AUTH_TOKEN;
