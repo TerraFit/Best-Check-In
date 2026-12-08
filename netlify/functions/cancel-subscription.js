@@ -84,9 +84,11 @@ export const handler = async (event) => {
       return reply(409, { error: 'The subscription changed before cancellation could be recorded. Refresh and try again.' });
     }
 
-    const effectiveAt = business.subscription_status === 'trial' || business.subscription_status === 'trialing'
-      ? business.trial_end
-      : business.payment_due_date || business.next_billing_date || null;
+    const effectiveAt = ['checkin_only', 'past_due', 'restricted'].includes(String(business.subscription_status || '').toLowerCase())
+      ? now
+      : (business.subscription_status === 'trial' || business.subscription_status === 'trialing')
+        ? business.trial_end
+        : business.payment_due_date || business.next_billing_date || null;
 
     return reply(200, {
       success: true,
