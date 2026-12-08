@@ -1,8 +1,12 @@
+import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 
-const DAY = 24 * 60 * 60 * 1000;
-const FROM = 'FastCheckin <trial@fastcheckin.co.za>';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GRACE_DAYS = 60;
+const MAX_ATTEMPTS = 4;
+const RETRY_DELAY_DAYS = [1, 3, 7];
+const FROM = 'FastCheckIn <billing@fastcheckin.co.za>';
 const BASE_URL = 'https://fastcheckin.co.za';
 
 const json = (statusCode, body) => ({
@@ -11,59 +15,45 @@ const json = (statusCode, body) => ({
   body: JSON.stringify(body),
 });
 
-function supabaseConfig() {
+function config() {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const key = process.env.SUPABASE_SERVICE_KEY;
-  if (!url || !key) throw new Error('Supabase server configuration is missing');
-  return { url, key };
+  const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
+  const profileId = process.env.PEACH_PROFILE_ID;
+  const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
+  if (!url || !key || !apiKey || !profileId || !baseUrl) throw new Error('Subscription billing is not configured');
+  const parsed = new URL(baseUrl);
+  if (parsed.protocol !== 'https:' || parsed.pathname !== '/' || parsed.search || parsed.hash ||
+      !['app.sandbox-next.peachpayments.com', 'app.next.peachpayments.com'].includes(parsed.hostname)) {
+    throw new Error('Invalid Peach Orchestration base URL');
+  }
+  if (process.env.CONTEXT !== 'production' && parsed.hostname !== 'app.sandbox-next.peachpayments.com') {
+    throw new Error('Non-production subscription billing must use the Peach sandbox');
+  }
+  if (process.env.CONTEXT === 'production' && parsed.hostname !== 'app.next.peachpayments.com') {
+    throw new Error('Production subscription billing must use the Peach live environment');
+  }
+  return { url, key, apiKey, profileId, baseUrl };
 }
 
 async function supabase(path, options = {}) {
-  const { url, key } = supabaseConfig();
+  const { url, key } = config();
   const response = await fetch(`${url}/rest/v1/${path}`, {
     ...options,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) },
   });
-  if (!response.ok) throw new Error(`Supabase ${options.method || 'GET'} ${path} failed (${response.status}): ${(await response.text()).slice(0, 400)}`);
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 300);
+    throw new Error(`Supabase ${options.method || 'GET'} ${path} failed (${response.status}): ${detail}`);
+  }
   return response;
 }
 
-function wholeDaysUntil(date, now = new Date()) {
-  return Math.ceil((date.getTime() - now.getTime()) / DAY);
+async function rows(path) {
+  return (await supabase(path)).json();
 }
 
-function wholeDaysSince(date, now = new Date()) {
-  return Math.floor((now.getTime() - date.getTime()) / DAY);
-}
-
-function displayDate(value) {
-  return new Date(value).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-async function sendOnce(business, eventKey, subject, html) {
-  const inserted = await supabase('subscription_email_events', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
-    body: JSON.stringify([{ business_id: business.id, event_key: eventKey, recipient: business.email }]),
-  });
-  const rows = await inserted.json().catch(() => []);
-  if (!Array.isArray(rows) || rows.length === 0) return false;
-  if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY is not configured');
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  await resend.emails.send({ from: FROM, to: [business.email], subject, html });
-  return true;
-}
-
-function emailShell(title, body, ctaLabel = 'Open FastCheckIn', ctaPath = '/business/billing') {
-  return `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#292524"><div style="max-width:600px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden"><div style="padding:28px;text-align:center;background:#f59e0b;color:#fff"><h1 style="margin:0">FastCheckIn</h1></div><div style="padding:32px"><h2 style="margin-top:0">${title}</h2>${body}<p style="text-align:center;margin:28px 0"><a href="${BASE_URL}${ctaPath}" style="display:inline-block;background:#f59e0b;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700">${ctaLabel} →</a></p><p style="font-size:12px;color:#78716c">You can cancel your subscription at any time from your billing settings.</p></div></div></body></html>`;
-}
-
-async function updateBusiness(id, patch) {
+async function patchBusiness(id, patch) {
   await supabase(`businesses?id=eq.${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { Prefer: 'return=minimal' },
@@ -71,139 +61,345 @@ async function updateBusiness(id, patch) {
   });
 }
 
-async function attemptPeachCharge(business, amountMajor, currency) {
-  const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
-  const profileId = process.env.PEACH_PROFILE_ID;
-  if (!apiKey || !profileId) throw new Error('Peach Orchestration credentials are not configured');
-  if (!business.payment_customer_id || !business.payment_mandate_id) {
-    const error = new Error('No Peach recurring payment mandate is stored for this business');
-    error.code = 'NO_MANDATE';
-    throw error;
-  }
+function asDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
-  const amount = Math.round(Number(amountMajor) * 100);
-  const response = await fetch('https://app.next.peachpayments.com/api/payments', {
+function addDays(value, days) {
+  return new Date(new Date(value).getTime() + days * DAY_MS).toISOString();
+}
+
+function nextPeriodDate(from, cycle) {
+  const date = new Date(from);
+  if (['annual', 'yearly'].includes(String(cycle || '').toLowerCase())) date.setUTCFullYear(date.getUTCFullYear() + 1);
+  else date.setUTCMonth(date.getUTCMonth() + 1);
+  return date.toISOString();
+}
+
+function idempotencyKey(businessId, periodStart, attemptNumber) {
+  return crypto.createHash('sha256')
+    .update(`fastcheckin|peach|subscription|${businessId}|${periodStart}|${attemptNumber}`)
+    .digest('hex');
+}
+
+function connectorReference(key) {
+  return `fci_${key.slice(0, 28)}`;
+}
+
+async function sendOnce(business, eventKey, subject, html) {
+  if (!business.email || !process.env.RESEND_API_KEY) return false;
+  const inserted = await supabase('subscription_email_events', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: JSON.stringify([{ business_id: business.id, event_key: eventKey, recipient: business.email }]),
+  });
+  const saved = await inserted.json().catch(() => []);
+  if (!Array.isArray(saved) || saved.length === 0) return false;
+  try {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const result = await resend.emails.send({ from: FROM, to: [business.email], subject, html });
+    if (result?.error) throw new Error(result.error.message || 'Email send failed');
+    return true;
+  } catch (error) {
+    console.error('[subscription-lifecycle] Email send failed:', error?.message || error);
+    return false;
+  }
+}
+
+function billingEmail(business, title, message) {
+  const safeName = String(business.trading_name || 'your business').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#263238"><div style="max-width:600px;margin:auto;padding:28px"><h1>FastCheckIn</h1><h2>${title}</h2><p>Hello ${safeName},</p><p>${message}</p><p><a href="${BASE_URL}/business/billing">Manage your subscription</a></p><p>You can cancel future automatic charges at any time from Billing settings.</p></div></body></html>`;
+}
+
+async function beginRestrictedPeriod(business, now, reason) {
+  const graceEnd = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
+  const restrictedAt = business.payment_restricted_at || now.toISOString();
+  await patchBusiness(business.id, {
+    subscription_status: 'checkin_only',
+    payment_status: reason === 'cancelled' ? 'cancelled' : 'failed',
+    payment_restricted_at: restrictedAt,
+    payment_grace_ends_at: graceEnd,
+    payment_last_error: reason === 'cancelled' ? 'Subscription cancelled; automatic renewal disabled' : (business.payment_last_error || 'Payment requires attention'),
+  });
+  await sendOnce(
+    business,
+    `restricted-start:${restrictedAt}`,
+    reason === 'cancelled' ? 'Your FastCheckIn subscription has been cancelled' : 'Your FastCheckIn payment needs attention',
+    billingEmail(
+      business,
+      reason === 'cancelled' ? 'Subscription cancelled' : 'Payment needs attention',
+      `Automatic renewal is disabled. Your overview and guest check-in will remain available for 60 days, until ${new Date(graceEnd).toLocaleDateString('en-ZA')}. Other operational features are restricted during this period. At the end of the 60 days, new guest check-ins will also be paused. Your records will be retained.`
+    ),
+  );
+  return { action: 'checkin_only', graceEndsAt: graceEnd };
+}
+
+async function latestAttempts(businessId, periodStart) {
+  return rows(
+    `subscription_payment_attempts?business_id=eq.${encodeURIComponent(businessId)}&billing_period_start=eq.${encodeURIComponent(periodStart)}&select=id,status,provider_payment_id,attempt_number,idempotency_key,request_started_at,next_retry_at,provider_status&order=attempt_number.desc&limit=10`
+  );
+}
+
+async function updateAttempt(id, patch) {
+  await supabase(`subscription_payment_attempts?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
+  });
+}
+
+async function createAttempt(business, periodStart, attemptNumber, amountMinor, currency, key) {
+  const response = await supabase('subscription_payment_attempts', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify([{
+      business_id: business.id,
+      billing_period_start: periodStart,
+      amount: amountMinor,
+      currency,
+      provider: 'peach',
+      status: 'processing',
+      attempt_number: attemptNumber,
+      idempotency_key: key,
+      request_started_at: new Date().toISOString(),
+    }]),
+  });
+  const created = await response.json().catch(() => []);
+  if (!Array.isArray(created) || created.length !== 1) throw new Error('Could not persist the billing attempt before contacting Peach');
+  return created[0];
+}
+
+async function createPeachCharge(business, attempt, amountMinor, currency, periodStart) {
+  const { apiKey, profileId, baseUrl } = config();
+  const response = await fetch(`${baseUrl}/api/payments`, {
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       profile_id: profileId,
-      amount,
+      amount: amountMinor,
       currency,
       customer_id: business.payment_customer_id,
+      off_session: true,
+      confirm: true,
+      capture_method: 'automatic',
       recurring_details: { mandate_id: business.payment_mandate_id },
       mit_category: 'recurring',
-      capture_method: 'automatic',
-      confirm: true,
+      connector_request_reference_id: connectorReference(attempt.idempotency_key),
       description: `FastCheckIn ${normalizePlanId(business.current_plan)} subscription`,
-      metadata: { business_id: business.id, billing_cycle: business.billing_cycle || 'monthly' },
+      metadata: {
+        purpose: 'fastcheckin_subscription_recurring_charge',
+        business_id: business.id,
+        payment_attempt_id: attempt.id,
+        billing_period_start: periodStart,
+        attempt_number: attempt.attempt_number,
+      },
     }),
   });
+
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || ['failed', 'canceled'].includes(data.status)) {
-    const error = new Error(data.error_message || `Peach payment failed (${response.status})`);
-    error.code = data.error_code || `HTTP_${response.status}`;
-    error.providerPaymentId = data.id || null;
-    throw error;
+  const status = String(data.status || data.payment_status || '').toLowerCase();
+  const paymentId = data.id || data.payment_id || null;
+  if (response.ok && status === 'succeeded' && paymentId) {
+    return { outcome: 'succeeded', paymentId, providerStatus: status };
   }
-  return data;
+  if (response.ok && ['processing', 'requires_customer_action', 'requires_action', 'pending'].includes(status)) {
+    return { outcome: 'unknown', paymentId, providerStatus: status, message: 'Peach is still processing the payment' };
+  }
+  if (response.ok && ['failed', 'cancelled', 'canceled'].includes(status)) {
+    return { outcome: 'failed', paymentId, providerStatus: status, code: data.error_code || 'PEACH_DECLINED', message: data.error_message || 'Peach declined the recurring payment' };
+  }
+  if (!response.ok && response.status >= 400 && response.status < 500 && data.status === 'failed') {
+    return { outcome: 'failed', paymentId, providerStatus: status || 'failed', code: data.error_code || `HTTP_${response.status}`, message: data.error_message || 'Peach rejected the recurring payment' };
+  }
+  // A timeout, 5xx or unclassified response is ambiguous. Never blindly retry it.
+  return { outcome: 'unknown', paymentId, providerStatus: status || `HTTP_${response.status}`, code: data.error_code || null, message: data.error_message || 'Peach response was inconclusive; reconciliation is required' };
 }
 
-async function processTrial(business, now) {
-  if (!business.trial_end) return { action: 'ignored', reason: 'no_trial_end' };
-  const end = new Date(business.trial_end);
-  const daysLeft = wholeDaysUntil(end, now);
-  const trialStart = business.trial_start ? new Date(business.trial_start) : null;
-  const daysSinceStart = trialStart ? wholeDaysSince(trialStart, now) : null;
+async function processCharge(business, periodStart, now) {
+  const plan = normalizePlanId(business.current_plan || business.subscription_tier);
+  const pricing = getPlanPricing(plan, business.billing_cycle || 'monthly', business.total_rooms);
+  const amountMinor = Math.round(Number(pricing.amount || 0) * 100);
+  const currency = String(pricing.currency || 'ZAR').toUpperCase();
+  const consentAmountMinor = Number(business.recurring_consent_amount_minor_units || 0);
+  const consentCurrency = String(business.recurring_consent_currency || '').toUpperCase();
 
-  if (end > now) {
-    const jobs = [];
-    if (daysSinceStart === 1) jobs.push(sendOnce(business, `trial-day-1:${business.trial_end}`, 'Welcome to FastCheckIn — your trial has started', emailShell('Your 14-day FastCheckIn trial is underway', `<p>Welcome to FastCheckIn, <strong>${business.trading_name}</strong>.</p><p>Your trial ends on <strong>${displayDate(business.trial_end)}</strong>.</p><p>Your selected <strong>${normalizePlanId(business.current_plan)}</strong> plan will be billed after the trial unless you cancel before the trial ends.</p>`)));
-    if (daysSinceStart === 3) jobs.push(sendOnce(business, `trial-day-3:${business.trial_start}`, 'Need help setting up FastCheckIn?', emailShell('Need a hand getting started?', `<p>You are three days into your FastCheckIn trial.</p><p>If you need assistance setting up your property, rooms, staff or guest check-in flow, we are here to help.</p>`)));
-    if (daysLeft === 7) jobs.push(sendOnce(business, `trial-remaining-7:${business.trial_end}`, 'You have 7 days left on your FastCheckIn trial', emailShell('You have 7 days left', `<p>Your FastCheckIn trial ends on <strong>${displayDate(business.trial_end)}</strong>.</p><p>You have <strong>7 days remaining</strong> to explore the platform.</p>`)));
-    if (daysLeft === 3) jobs.push(sendOnce(business, `trial-remaining-3:${business.trial_end}`, 'Your FastCheckIn trial ends in 3 days', emailShell('Your trial ends soon', `<p>Your FastCheckIn trial ends on <strong>${displayDate(business.trial_end)}</strong>.</p><p>Add your card details now to avoid any interruption when your trial ends.</p>`)));
-    if (daysLeft === 1) jobs.push(sendOnce(business, `trial-remaining-1:${business.trial_end}`, 'Your FastCheckIn trial ends tomorrow', emailShell('Your trial ends tomorrow', `<p>Your 14-day trial ends tomorrow, <strong>${displayDate(business.trial_end)}</strong>.</p><p>Unless you cancel, we will attempt to charge your saved payment method for your selected plan.</p>`)));
-    await Promise.all(jobs);
-    return { action: 'trial_reminders', daysLeft };
+  if (
+    business.auto_renew_enabled !== true ||
+    !business.recurring_consent_at ||
+    !business.payment_mandate_id ||
+    !business.payment_customer_id ||
+    !Number.isInteger(consentAmountMinor) ||
+    amountMinor <= 0 ||
+    amountMinor > consentAmountMinor ||
+    currency !== consentCurrency
+  ) {
+    return beginRestrictedPeriod(business, now, business.auto_renew_enabled === false ? 'cancelled' : 'failed');
   }
 
-  const period = business.trial_end;
-  const existing = await supabase(`subscription_payment_attempts?business_id=eq.${encodeURIComponent(business.id)}&billing_period_start=eq.${encodeURIComponent(period)}&attempt_number=eq.1&select=id,status,provider_payment_id&limit=1`);
-  const attempts = await existing.json();
+  const existing = await latestAttempts(business.id, periodStart);
+  const latest = existing?.[0] || null;
+  if (latest?.status === 'succeeded') return { action: 'already_paid', paymentId: latest.provider_payment_id };
+  if (latest?.status === 'processing') {
+    const started = asDate(latest.request_started_at);
+    if (!started || now.getTime() - started.getTime() < 15 * 60 * 1000) return { action: 'awaiting_provider', attempt: latest.attempt_number };
+    await updateAttempt(latest.id, {
+      status: 'unknown',
+      provider_status: 'unknown',
+      error_code: 'AMBIGUOUS_PROVIDER_RESULT',
+      error_message: 'The provider response was not received; automatic retry is blocked to prevent a duplicate debit',
+      completed_at: now.toISOString(),
+    });
+    return { action: 'reconciliation_required', attempt: latest.attempt_number };
+  }
+  if (latest?.status === 'unknown' || latest?.status === 'pending') return { action: 'reconciliation_required', attempt: latest.attempt_number };
+  if (latest?.status === 'failed') {
+    if (latest.attempt_number >= MAX_ATTEMPTS) return { action: 'retry_limit_reached' };
+    const retryAt = asDate(latest.next_retry_at);
+    if (retryAt && retryAt > now) return { action: 'retry_scheduled', retryAt: retryAt.toISOString() };
+  }
 
-  if (!attempts?.length) {
-    const pricing = getPlanPricing(normalizePlanId(business.current_plan), business.billing_cycle || 'monthly', business.total_rooms);
-    const amount = pricing.amount;
-    const currency = pricing.currency || 'ZAR';
-    let status = 'failed';
-    let providerPaymentId = null;
-    let errorCode = null;
-    let errorMessage = null;
+  const attemptNumber = latest ? Number(latest.attempt_number) + 1 : 1;
+  const key = idempotencyKey(business.id, periodStart, attemptNumber);
+  const attempt = await createAttempt(business, periodStart, attemptNumber, amountMinor, currency, key);
 
-    try {
-      const payment = await attemptPeachCharge(business, amount, currency);
-      status = payment.status || 'succeeded';
-      providerPaymentId = payment.id || payment.payment_id || null;
-      if (status === 'succeeded') {
-        const due = new Date(now);
-        if ((business.billing_cycle || 'monthly') === 'yearly') due.setFullYear(due.getFullYear() + 1);
-        else due.setMonth(due.getMonth() + 1);
-        await supabase('subscription_payment_attempts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ business_id: business.id, billing_period_start: period, amount: Math.round(Number(amount) * 100), currency, provider: 'peach', provider_payment_id: providerPaymentId, status, attempt_number: 1 }]) });
-        await updateBusiness(business.id, { subscription_status: 'active', payment_status: 'paid', payment_attempted_at: now.toISOString(), payment_failure_count: 0, payment_last_error: null, payment_grace_ends_at: null, payment_due_date: due.toISOString(), last_payment_date: now.toISOString(), trial_end: null });
-        return { action: 'payment_succeeded' };
-      }
-      errorMessage = `Peach returned status ${status}`;
-    } catch (error) {
-      errorCode = error?.code || 'PAYMENT_FAILED';
-      errorMessage = error?.message || 'Payment failed';
-      providerPaymentId = error?.providerPaymentId || null;
+  let result;
+  try {
+    result = await createPeachCharge(business, attempt, amountMinor, currency, periodStart);
+  } catch (error) {
+    result = { outcome: 'unknown', providerStatus: 'network_error', code: 'PROVIDER_REQUEST_UNCERTAIN', message: error?.message || 'Peach request outcome is unknown' };
+  }
+
+  if (result.outcome === 'succeeded') {
+    const nextDue = nextPeriodDate(periodStart, business.billing_cycle);
+    await updateAttempt(attempt.id, {
+      status: 'succeeded',
+      provider_payment_id: result.paymentId,
+      provider_status: result.providerStatus,
+      completed_at: now.toISOString(),
+      next_retry_at: null,
+      error_code: null,
+      error_message: null,
+    });
+    await patchBusiness(business.id, {
+      subscription_status: 'active',
+      payment_status: 'paid',
+      payment_attempted_at: now.toISOString(),
+      payment_failure_count: 0,
+      payment_last_error: null,
+      payment_grace_ends_at: null,
+      payment_restricted_at: null,
+      payment_due_date: nextDue,
+      next_billing_date: nextDue,
+      last_payment_date: now.toISOString(),
+      trial_end: null,
+    });
+    await sendOnce(
+      business,
+      `payment-receipt:${periodStart}`,
+      'Your FastCheckIn subscription payment was successful',
+      billingEmail(business, 'Payment successful', `Your subscription payment of ${currency} ${(amountMinor / 100).toFixed(2)} was successful. Your subscription remains active.`),
+    );
+    return { action: 'payment_succeeded', paymentId: result.paymentId, amountMinor, currency };
+  }
+
+  if (result.outcome === 'failed') {
+    const retryDelay = RETRY_DELAY_DAYS[attemptNumber - 1];
+    const nextRetryAt = attemptNumber < MAX_ATTEMPTS ? addDays(now, retryDelay) : null;
+    await updateAttempt(attempt.id, {
+      status: 'failed',
+      provider_payment_id: result.paymentId,
+      provider_status: result.providerStatus,
+      completed_at: now.toISOString(),
+      next_retry_at: nextRetryAt,
+      error_code: result.code || 'PAYMENT_FAILED',
+      error_message: String(result.message || 'Payment failed').slice(0, 500),
+    });
+    const graceEndsAt = business.payment_grace_ends_at || addDays(now, GRACE_DAYS);
+    const restrictedAt = business.payment_restricted_at || now.toISOString();
+    await patchBusiness(business.id, {
+      subscription_status: 'checkin_only',
+      payment_status: 'failed',
+      payment_attempted_at: now.toISOString(),
+      payment_failure_count: Number(business.payment_failure_count || 0) + 1,
+      payment_last_error: String(result.message || 'Payment failed').slice(0, 500),
+      payment_grace_ends_at: graceEndsAt,
+      payment_restricted_at: restrictedAt,
+    });
+    await sendOnce(
+      business,
+      `payment-failed:${periodStart}:${attemptNumber}`,
+      'We could not process your FastCheckIn subscription payment',
+      billingEmail(business, 'Payment needs attention', `We could not process your subscription payment. Your overview and guest check-in remain available during the 60-day recovery period, until ${new Date(graceEndsAt).toLocaleDateString('en-ZA')}. Other operational features are restricted. Please contact support or update your payment method. ${nextRetryAt ? `We will retry automatically on or after ${new Date(nextRetryAt).toLocaleDateString('en-ZA')}.` : 'Automatic retries have ended.'}`),
+    );
+    return { action: 'payment_failed', attempt: attemptNumber, nextRetryAt };
+  }
+
+  await updateAttempt(attempt.id, {
+    status: 'unknown',
+    provider_payment_id: result.paymentId,
+    provider_status: result.providerStatus,
+    completed_at: now.toISOString(),
+    next_retry_at: null,
+    error_code: result.code || 'AMBIGUOUS_PROVIDER_RESULT',
+    error_message: String(result.message || 'Payment outcome requires reconciliation').slice(0, 500),
+  });
+  await patchBusiness(business.id, {
+    payment_status: 'pending',
+    payment_attempted_at: now.toISOString(),
+    payment_last_error: 'Peach payment outcome is being reconciled. No automatic retry will be submitted until its status is confirmed.',
+  });
+  return { action: 'reconciliation_required', attempt: attemptNumber };
+}
+
+async function processBusiness(business, now) {
+  if (business.status !== 'approved') return { action: 'ignored', reason: 'business_not_approved' };
+
+  const subscriptionStatus = String(business.subscription_status || '').toLowerCase();
+  const trialEnd = asDate(business.trial_end);
+  const dueDate = asDate(business.payment_due_date || business.next_billing_date || business.trial_end);
+  const graceEnd = asDate(business.payment_grace_ends_at);
+
+  if (subscriptionStatus === 'checkin_only' || subscriptionStatus === 'past_due') {
+    if (graceEnd && graceEnd <= now && subscriptionStatus !== 'restricted') {
+      await patchBusiness(business.id, { subscription_status: 'restricted' });
+      await sendOnce(
+        business,
+        `payment-restricted:${business.payment_restricted_at || business.payment_grace_ends_at}`,
+        'Your FastCheckIn recovery period has ended',
+        billingEmail(business, 'Guest check-in is now paused', 'Your 60-day recovery period has ended. Your overview remains available, but new guest check-ins are paused until billing is restored. Your records have been retained.'),
+      );
+      return { action: 'restricted' };
     }
+  }
+  if (subscriptionStatus === 'restricted') return { action: 'restricted' };
+  if (subscriptionStatus === 'complimentary') return { action: 'complimentary' };
 
-    await supabase('subscription_payment_attempts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify([{ business_id: business.id, billing_period_start: period, amount: Math.round(Number(amount) * 100), currency, provider: 'peach', provider_payment_id: providerPaymentId, status, error_code: errorCode, error_message: errorMessage, attempt_number: 1 }]) });
-    const graceEnd = new Date(end.getTime() + 30 * DAY);
-    await updateBusiness(business.id, { subscription_status: 'checkin_only', payment_status: 'failed', payment_attempted_at: now.toISOString(), payment_failure_count: 1, payment_last_error: errorMessage, payment_grace_ends_at: graceEnd.toISOString() });
-    await sendOnce(business, `payment-failed-day-0:${period}`, 'We could not process your FastCheckIn payment', emailShell('Your payment needs attention', `<p>Your free trial has ended and we attempted to start your <strong>${normalizePlanId(business.current_plan)}</strong> subscription.</p><p>We could not complete the payment. Guest check-in will continue for 30 days, and you can still view your dashboard overview and guest activity. Other dashboard features are temporarily locked.</p><p>Please update your payment details as soon as possible.</p>`, 'Fix payment', '/business/billing'));
-    return { action: 'payment_failed', errorCode };
+  const isTrial = ['trial', 'trialing'].includes(subscriptionStatus);
+  const due = isTrial ? trialEnd : dueDate;
+  if (!due || due > now) return { action: isTrial ? 'trial_active' : 'not_due', dueAt: due?.toISOString() || null };
+
+  if (business.auto_renew_enabled !== true || business.subscription_cancelled_at) {
+    return beginRestrictedPeriod(business, now, 'cancelled');
   }
 
-  return processPastDue(business, end, now);
-}
-
-async function processPastDue(business, trialEnd, now) {
-  const day = wholeDaysSince(trialEnd, now);
-  if (day < 1) return { action: 'past_due_day_0' };
-
-  if (day >= 1 && day <= 4) {
-    const subject = day === 5 ? 'Final warning — restore your FastCheckIn subscription' : `Payment failed — FastCheckIn reminder day ${day}`;
-    await sendOnce(business, `payment-failed-day-${day}:${business.trial_end}`, subject, emailShell(day === 1 ? 'Your FastCheckIn payment failed' : 'Your FastCheckIn payment is still outstanding', `<p>We still have not received payment for your FastCheckIn subscription.</p><p>Guest check-in remains active during the 30-day limited-access period. Your dashboard overview remains available, but other features are locked. Please update your payment details to restore full access.</p>` , 'Update payment', '/business/billing'));
-    return { action: 'payment_grace', day };
-  }
-
-  if (day >= 30 && business.subscription_status !== 'restricted') {
-    await updateBusiness(business.id, { subscription_status: 'restricted' });
-    await sendOnce(business, `payment-restricted:${business.trial_end}`, 'Your FastCheckIn account has been restricted', emailShell('Your account has been restricted', `<p>Your 30-day limited-access period has ended and the subscription remains unpaid.</p><p>Your data is retained, but guest check-in and dashboard access are now restricted until payment is resolved.</p>`, 'Restore access', '/business/billing'));
-    return { action: 'restricted', day };
-  }
-
-  if (day === 5) {
-    await sendOnce(business, `payment-final-warning:${business.trial_end}`, 'Final payment warning — FastCheckIn account restricted', emailShell('Final payment warning', `<p>Your FastCheckIn account is in limited-access mode because the subscription remains unpaid.</p><p>Resolve the payment issue now to avoid full account restriction after the 30-day period.</p>`, 'Restore access', '/business/billing'));
-    return { action: 'final_warning', day };
-  }
-
-  return { action: 'restricted', day };
+  return processCharge(business, due.toISOString(), now);
 }
 
 export const handler = async () => {
   try {
-    const response = await supabase("businesses?subscription_status=in.(trial,trialing,past_due,checkin_only,restricted)&select=id,trading_name,email,current_plan,billing_cycle,total_rooms,subscription_status,trial_start,trial_end,payment_customer_id,payment_mandate_id&order=trial_end.asc");
-    const businesses = await response.json();
+    const response = await rows(
+      'businesses?subscription_status=in.(trial,trialing,active,checkin_only,past_due,restricted)&select=id,trading_name,email,status,current_plan,subscription_tier,billing_cycle,total_rooms,subscription_status,trial_start,trial_end,payment_due_date,next_billing_date,auto_renew_enabled,recurring_consent_at,recurring_consent_amount_minor_units,recurring_consent_currency,subscription_cancelled_at,subscription_cancellation_reason,payment_restricted_at,payment_grace_ends_at,payment_attempted_at,payment_failure_count,payment_last_error,payment_customer_id,payment_mandate_id&order=trial_end.asc'
+    );
     const now = new Date();
     const results = [];
-    for (const business of businesses || []) {
+    for (const business of response || []) {
       try {
-        results.push({ id: business.id, ...(await processTrial(business, now)) });
+        results.push({ id: business.id, ...(await processBusiness(business, now)) });
       } catch (error) {
         console.error(`[subscription-lifecycle] ${business.id}:`, error?.message || error);
-        results.push({ id: business.id, action: 'error', error: error?.message || 'unknown error' });
+        results.push({ id: business.id, action: 'error' });
       }
     }
     return json(200, { processed: results.length, results });
@@ -213,4 +409,4 @@ export const handler = async () => {
   }
 };
 
-export const config = { schedule: '0 9 * * *' };
+export const config = { schedule: '0 * * * *' };
