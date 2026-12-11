@@ -158,8 +158,10 @@ test('replayed success repairs business state when payment attempt was already m
     const attempt = {
       id: 'attempt-replay', business_id: 'business-1', billing_period_start: '2026-12-01T00:00:00',
       amount: 34900, currency: 'ZAR', provider_payment_id: 'pay-recurring-replay', status: 'succeeded',
-      attempt_number: 1, idempotency_key: 'test-idempotency-replay'
+      attempt_number: 1, idempotency_key: 'test-idempotency-replay',
+      completed_at: '2026-12-05T12:34:56.000Z'
     };
+    let lastPaymentDate = null;
     global.fetch = async (url, options = {}) => {
       const target = String(url), method = options.method || 'GET';
       if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') return response([event]);
@@ -177,7 +179,9 @@ test('replayed success repairs business state when payment attempt was already m
       if (target.includes('/rest/v1/subscription_payment_attempts?') && method === 'GET') return response([attempt]);
       if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'GET') return response([{ id: 'business-1', billing_cycle: 'monthly' }]);
       if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'PATCH') {
-        businessStatus = JSON.parse(options.body).subscription_status;
+        const patch = JSON.parse(options.body);
+        businessStatus = patch.subscription_status;
+        lastPaymentDate = patch.last_payment_date;
         return response([]);
       }
       throw new Error(`Unexpected fetch: ${method} ${target}`);
@@ -187,6 +191,7 @@ test('replayed success repairs business state when payment attempt was already m
     assert.equal(result.statusCode, 200);
     assert.equal(body.results[0].status, 'processed');
     assert.equal(businessStatus, 'active');
+    assert.equal(lastPaymentDate, '2026-12-05T12:34:56.000Z');
     assert.equal(eventStatus, 'processed');
   });
 });
