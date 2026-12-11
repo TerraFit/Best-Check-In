@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
 import { Resend } from 'resend';
 import { buildRegistrationCardEmail } from './lib/registration-card-email.js';
 import { getAppBaseUrl } from './lib/app-base-url.js';
@@ -162,12 +163,12 @@ export const handler = async (event) => {
     }
     const requestHeaders = event.headers || {};
     const recurringConsentAt = new Date().toISOString();
-    const recurringConsentIp = event.requestContext?.identity?.sourceIp
+    const rawConsentIp = event.requestContext?.identity?.sourceIp
       || requestHeaders['x-nf-client-connection-ip']
       || requestHeaders['X-Nf-Client-Connection-Ip']
-      || String(requestHeaders['x-forwarded-for'] || requestHeaders['X-Forwarded-For'] || '').split(',')[0].trim()
       || null;
-    const recurringConsentUserAgent = requestHeaders['user-agent'] || requestHeaders['User-Agent'] || null;
+    const recurringConsentIp = typeof rawConsentIp === 'string' && isIP(rawConsentIp.trim()) ? rawConsentIp.trim() : null;
+    const recurringConsentUserAgent = String(requestHeaders['user-agent'] || requestHeaders['User-Agent'] || '').slice(0, 1000) || null;
     const consentVersion = '2026-12-11-v1';
     const consentTerms = business.agreement_terms_snapshot && typeof business.agreement_terms_snapshot === 'object'
       ? {

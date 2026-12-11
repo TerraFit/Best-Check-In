@@ -62,6 +62,20 @@ test('registration rejects an unsupported billing cycle instead of silently trea
   });
 });
 
+test('registration does not accept a spoofable forwarded-for header as consent IP evidence', async () => {
+  await withSetup(async () => {
+    let fetchCalled = false;
+    global.fetch = async () => { fetchCalled = true; throw new Error('Database must not be called'); };
+    const request = event(business({ registration_consent_accepted: true }));
+    request.requestContext.identity.sourceIp = null;
+    request.headers = { 'x-forwarded-for': '198.51.100.10', 'user-agent': 'FastCheckIn consent test' };
+    const result = await handler(request);
+    assert.equal(result.statusCode, 400);
+    assert.match(JSON.parse(result.body).error, /Consent evidence could not be recorded/);
+    assert.equal(fetchCalled, false);
+  });
+});
+
 test('registration records both consent facts and server-calculated subscription evidence', async () => {
   await withSetup(async () => {
     let consentRow = null;
