@@ -148,7 +148,11 @@ export const handler = async (event) => {
     if (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > 10000) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please provide a valid room capacity.' }) };
     }
-    const billingCycle = ['annual', 'yearly'].includes(String(business.billing_cycle || '').toLowerCase()) ? 'yearly' : 'monthly';
+    const rawBillingCycle = String(business.billing_cycle || 'monthly').toLowerCase();
+    if (!['monthly', 'annual', 'yearly'].includes(rawBillingCycle)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please select a valid billing cycle.' }) };
+    }
+    const billingCycle = ['annual', 'yearly'].includes(rawBillingCycle) ? 'yearly' : 'monthly';
     if (business.registration_consent_accepted !== true) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'The Waiver / Agreement / Subscription consent is required.' }) };
     }

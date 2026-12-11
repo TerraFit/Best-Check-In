@@ -51,6 +51,17 @@ test('registration rejects the request when the single agreement and subscriptio
   });
 });
 
+test('registration rejects an unsupported billing cycle instead of silently treating it as monthly', async () => {
+  await withSetup(async () => {
+    let fetchCalled = false;
+    global.fetch = async () => { fetchCalled = true; throw new Error('Database must not be called'); };
+    const result = await handler(event(business({ registration_consent_accepted: true, billing_cycle: 'weekly' })));
+    assert.equal(result.statusCode, 400);
+    assert.match(JSON.parse(result.body).error, /valid billing cycle/);
+    assert.equal(fetchCalled, false);
+  });
+});
+
 test('registration records both consent facts and server-calculated subscription evidence', async () => {
   await withSetup(async () => {
     let consentRow = null;
@@ -67,7 +78,7 @@ test('registration records both consent facts and server-calculated subscription
       if (target.includes('/rest/v1/registration_application_tokens?token_hash=') && method === 'PATCH') return response([]);
       throw new Error(`Unexpected fetch: ${method} ${target}`);
     };
-    const result = await handler(event(business({ subscription_amount: 1, currency: 'USD' })));
+    const result = await handler(event(business({ registration_consent_accepted: true, subscription_amount: 1, currency: 'USD' })));
     const body = JSON.parse(result.body);
     assert.equal(result.statusCode, 200);
     assert.equal(body.success, true);
