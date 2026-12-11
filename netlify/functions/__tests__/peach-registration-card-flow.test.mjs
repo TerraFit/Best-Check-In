@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 const { handler } = await import('../peach-confirm-registration-card.js');
 const { handler: intentHandler } = await import('../peach-registration-card-intent.mjs');
 
-const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY'];
+const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY', 'CONTEXT', 'PEACH_ENVIRONMENT'];
 const withEnv = async (run) => {
   const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
   process.env.SUPABASE_URL = 'https://supabase.example';
@@ -16,6 +16,8 @@ const withEnv = async (run) => {
   process.env.PEACH_PROFILE_ID = 'profile-test';
   process.env.PEACH_ORCHESTRATION_SDK_URL = ['https:', '', ['sdk', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'sandbox', 'web', '0.133.4', 'v1', 'HyperLoader.js'].join('/');
   process.env.PEACH_PUBLISHABLE_KEY = 'publishable-test-key';
+  process.env.CONTEXT = 'deploy-preview';
+  process.env.PEACH_ENVIRONMENT = 'sandbox';
   delete process.env.RESEND_API_KEY;
   const originalFetch = global.fetch;
   try { await run(); } finally {
@@ -263,5 +265,23 @@ test('requires customer action returns only a validated Peach redirect URL', asy
     const result = await handler(event());
     assert.equal(result.statusCode, 202);
     assert.equal(JSON.parse(result.body).redirectUrl, ['https:', '', ['app', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'api', 'payments', 'redirect', 'pay_test_123'].join('/'));
+  });
+});
+
+test('registration intent refuses production Peach configuration outside Production context', async () => {
+  await withEnv(async () => {
+    process.env.PEACH_ENVIRONMENT = 'production';
+    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ token }) });
+    assert.equal(result.statusCode, 500);
+    assert.match(JSON.parse(result.body).error, /Could not start card validation/);
+  });
+});
+
+test('registration intent fails closed when Netlify deploy context is unavailable', async () => {
+  await withEnv(async () => {
+    delete process.env.CONTEXT;
+    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ token }) });
+    assert.equal(result.statusCode, 500);
+    assert.match(JSON.parse(result.body).error, /Could not start card validation/);
   });
 });

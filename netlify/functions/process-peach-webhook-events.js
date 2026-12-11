@@ -99,20 +99,26 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
 
   const now = new Date();
   if (isSuccess(eventStatus)) {
-    if (attempt.status === 'succeeded') return { status: 'processed', reason: 'already_succeeded' };
-    const updatedAttempt = await patchAttempt(attempt.id, {
-      status: 'succeeded',
-      provider_payment_id: paymentId,
-      provider_status: eventStatus,
-      completed_at: now.toISOString(),
-      next_retry_at: null,
-      error_code: null,
-      error_message: null,
-    }, ['processing', 'unknown', 'pending', 'failed']);
-    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) {
-      return { status: 'processed', reason: 'attempt_already_terminal' };
+    if (attempt.status !== 'succeeded') {
+      const updatedAttempt = await patchAttempt(attempt.id, {
+        status: 'succeeded',
+        provider_payment_id: paymentId,
+        provider_status: eventStatus,
+        completed_at: now.toISOString(),
+        next_retry_at: null,
+        error_code: null,
+        error_message: null,
+      }, ['processing', 'unknown', 'pending', 'failed']);
+      if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) {
+        const latest = (await getRows(`subscription_payment_attempts?id=eq.${encodeURIComponent(attempt.id)}&select=id,status,provider_payment_id&limit=1`))?.[0];
+        if (latest?.status !== 'succeeded' || latest.provider_payment_id !== paymentId) {
+          return { status: 'processed', reason: 'attempt_already_terminal' };
+        }
+      }
     }
 
+    // Reconcile business state even when the attempt was already marked
+    // succeeded. This repairs a previous partial failure and is replay-safe.
     const businesses = await getRows(
       `businesses?id=eq.${encodeURIComponent(businessId)}&select=id,billing_cycle,auto_renew_enabled,subscription_cancelled_at&limit=1`
     );
@@ -136,30 +142,33 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
         updated_at: now.toISOString(),
       }),
     });
-    return { status: 'processed', reason: 'recurring_payment_succeeded' };
+    return { status: 'processed', reason: attempt.status === 'succeeded' ? 'already_succeeded_business_reconciled' : 'recurring_payment_succeeded' };
   }
 
   if (isFailure(eventStatus)) {
     if (attempt.status === 'succeeded') return { status: 'processed', reason: 'late_failure_after_success_ignored' };
-    if (attempt.status === 'failed' && attempt.provider_payment_id === paymentId) {
-      return { status: 'processed', reason: 'already_failed' };
-    }
-    const retryDays = [1, 3, 7];
-    const retryAt = Number(attempt.attempt_number) < 4
-      ? new Date(now.getTime() + retryDays[Number(attempt.attempt_number) - 1] * 86400000).toISOString()
-      : null;
     const errorMessage = String(content?.error_message || content?.errorMessage || eventStatus || 'Peach payment failed').slice(0, 500);
-    const updatedAttempt = await patchAttempt(attempt.id, {
-      status: 'failed',
-      provider_payment_id: paymentId,
-      provider_status: eventStatus,
-      completed_at: now.toISOString(),
-      next_retry_at: retryAt,
-      error_code: content?.error_code || 'PEACH_PAYMENT_FAILED',
-      error_message: errorMessage,
-    }, ['processing', 'unknown', 'pending']);
-    if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) {
-      return { status: 'processed', reason: 'attempt_already_terminal' };
+    const sameRecordedFailure = attempt.status === 'failed' && attempt.provider_payment_id === paymentId;
+    if (!sameRecordedFailure) {
+      const retryDays = [1, 3, 7];
+      const retryAt = Number(attempt.attempt_number) < 4
+        ? new Date(now.getTime() + retryDays[Number(attempt.attempt_number) - 1] * 86400000).toISOString()
+        : null;
+      const updatedAttempt = await patchAttempt(attempt.id, {
+        status: 'failed',
+        provider_payment_id: paymentId,
+        provider_status: eventStatus,
+        completed_at: now.toISOString(),
+        next_retry_at: retryAt,
+        error_code: content?.error_code || 'PEACH_PAYMENT_FAILED',
+        error_message: errorMessage,
+      }, ['processing', 'unknown', 'pending']);
+      if (!Array.isArray(updatedAttempt) || updatedAttempt.length !== 1) {
+        const latest = (await getRows(`subscription_payment_attempts?id=eq.${encodeURIComponent(attempt.id)}&select=id,status,provider_payment_id&limit=1`))?.[0];
+        if (latest?.status !== 'failed' || latest.provider_payment_id !== paymentId) {
+          return { status: 'processed', reason: 'attempt_already_terminal' };
+        }
+      }
     }
     const businesses = await getRows(
       `businesses?id=eq.${encodeURIComponent(businessId)}&select=id,payment_grace_ends_at,payment_restricted_at,payment_failure_count&limit=1`
@@ -174,7 +183,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
         body: JSON.stringify({
           subscription_status: 'checkin_only',
           payment_status: 'failed',
-          payment_failure_count: Number(business.payment_failure_count || 0) + 1,
+          payment_failure_count: Math.max(Number(business.payment_failure_count || 0), Number(attempt.attempt_number || 1)),
           payment_last_error: errorMessage,
           payment_grace_ends_at: graceEnd,
           payment_restricted_at: restrictedAt,

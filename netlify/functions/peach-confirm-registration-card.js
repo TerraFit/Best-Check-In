@@ -13,10 +13,10 @@ const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceKey, bus
   const setupToken = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashToken(setupToken);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const tokenResponse = await fetch(`${supabaseUrl}/rest/v1/business_account_setup_tokens`, {
+  const tokenResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/issue_business_account_setup_token`, {
     method: 'POST',
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify([{ token_hash: tokenHash, business_id: business.id, expires_at: expiresAt }])
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_business_id: business.id, p_token_hash: tokenHash, p_expires_at: expiresAt })
   });
   if (!tokenResponse.ok) throw new Error('Could not create applicant account setup token');
 
@@ -88,11 +88,18 @@ export const handler = async (event) => {
     const serviceKey = process.env.SUPABASE_SERVICE_KEY;
     const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
     const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
+    const deployContext = process.env.CONTEXT;
+    const peachEnvironment = process.env.PEACH_ENVIRONMENT;
+    const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
+    if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext) || peachEnvironment !== expectedEnvironment) {
+      return reply(503, { error: 'Peach environment does not match the trusted Netlify deploy context' });
+    }
     if (!supabaseUrl || !serviceKey || !apiKey || !baseUrl) return reply(500, { error: 'Registration payment service is not configured' });
     let parsedBaseUrl;
     try { parsedBaseUrl = new URL(baseUrl); } catch { return reply(500, { error: 'Invalid Peach Orchestration base URL' }); }
-    if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.pathname !== '/' || !['app.sandbox-next.peachpayments.com', 'app.next.peachpayments.com'].includes(parsedBaseUrl.hostname)) {
-      return reply(500, { error: 'Invalid Peach Orchestration base URL' });
+    const expectedApiHost = expectedEnvironment === 'production' ? 'app.next.peachpayments.com' : 'app.sandbox-next.peachpayments.com';
+    if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.pathname !== '/' || parsedBaseUrl.hostname !== expectedApiHost) {
+      return reply(500, { error: 'Peach API host does not match the trusted deploy environment' });
     }
 
     const tokenHash = hashToken(registrationToken);

@@ -144,3 +144,49 @@ test('a recurring success updates only its matching persisted payment attempt', 
     assert.equal(businessStatus, 'active');
   });
 });
+
+test('replayed success repairs business state when payment attempt was already marked succeeded', async () => {
+  await withEnv(async () => {
+    let businessStatus = 'checkin_only';
+    let eventStatus = null;
+    const event = {
+      id: 13, webhook_id: 'evt-success-replay', event_type: 'payment.succeeded', event_status: 'succeeded',
+      payload: { content: { id: 'pay-recurring-replay', status: 'succeeded', amount: 34900, currency: 'ZAR', profile_id: 'sandbox-profile',
+        metadata: { purpose: 'fastcheckin_subscription_recurring_charge', business_id: 'business-1', payment_attempt_id: 'attempt-replay' } } },
+      processing_status: 'failed', processing_attempts: 1, next_retry_at: null
+    };
+    const attempt = {
+      id: 'attempt-replay', business_id: 'business-1', billing_period_start: '2026-12-01T00:00:00',
+      amount: 34900, currency: 'ZAR', provider_payment_id: 'pay-recurring-replay', status: 'succeeded',
+      attempt_number: 1, idempotency_key: 'test-idempotency-replay'
+    };
+    global.fetch = async (url, options = {}) => {
+      const target = String(url), method = options.method || 'GET';
+      if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') return response([event]);
+      if (target.includes('/rest/v1/peach_webhook_events?id=eq.13') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        eventStatus = patch.processing_status;
+        if (patch.processing_status === 'processing') {
+          event.processing_status = 'processing';
+          event.processing_started_at = patch.processing_started_at;
+          return response([{ id: 13 }]);
+        }
+        event.processing_status = patch.processing_status;
+        return response([]);
+      }
+      if (target.includes('/rest/v1/subscription_payment_attempts?') && method === 'GET') return response([attempt]);
+      if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'GET') return response([{ id: 'business-1', billing_cycle: 'monthly' }]);
+      if (target.includes('/rest/v1/businesses?id=eq.business-1') && method === 'PATCH') {
+        businessStatus = JSON.parse(options.body).subscription_status;
+        return response([]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+    const result = await handler();
+    const body = JSON.parse(result.body);
+    assert.equal(result.statusCode, 200);
+    assert.equal(body.results[0].status, 'processed');
+    assert.equal(businessStatus, 'active');
+    assert.equal(eventStatus, 'processed');
+  });
+});

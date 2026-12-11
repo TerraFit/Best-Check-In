@@ -263,14 +263,13 @@ export default function BusinessRegistration() {
     acknowledgeCorrect: false
   });
 
-  // Phase 3: Waiver
-  const [waiverAccepted, setWaiverAccepted] = useState(false);
-  const [recurringConsentAccepted, setRecurringConsentAccepted] = useState(false);
+  // One affirmative selection covers the full registration agreement/waiver
+  // and recurring subscription billing consent.
+  const [registrationConsentAccepted, setRegistrationConsentAccepted] = useState(false);
 
-  // Any change to the plan, room capacity or billing cycle changes the amount
-  // or frequency being authorised, so require a fresh affirmative selection.
+  // A changed plan, room capacity or billing cycle invalidates the previous consent.
   useEffect(() => {
-    setRecurringConsentAccepted(false);
+    setRegistrationConsentAccepted(false);
   }, [selectedPlanId, roomsCount, billingCycle]);
   const [captchaText, setCaptchaText] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
@@ -479,12 +478,8 @@ export default function BusinessRegistration() {
       return;
     }
     
-    if (!waiverAccepted) {
-      alert(t('error_indemnity_required'));
-      return;
-    }
-    if (selectedPlanId !== 'enterprise' && !recurringConsentAccepted) {
-      alert('Please confirm the recurring subscription billing authorisation before submitting your application.');
+    if (!registrationConsentAccepted) {
+      alert('Please accept the Waiver / Agreement / Subscription terms before submitting your application.');
       return;
     }
     
@@ -544,8 +539,12 @@ export default function BusinessRegistration() {
             plan: selectedPlanId === 'enterprise' ? 'enterprise' : selectedPlanId,
             max_rooms: null,
             billing_cycle: billingCycle,
-            recurring_consent_accepted: selectedPlanId !== 'enterprise' && recurringConsentAccepted,
-            recurring_consent_version: '2026-12-08-v1',
+            registration_consent_accepted: registrationConsentAccepted,
+            registration_consent_version: '2026-12-11-v1',
+            agreement_terms_snapshot: {
+              waiver: t('reg_waiver_terms'),
+              recurring_billing: t('reg_recurring_consent_terms')
+            },
             status: 'pending'
           }
         })
@@ -1019,23 +1018,27 @@ export default function BusinessRegistration() {
                   <h3 className="text-lg font-bold text-white mb-4">{t('reg_waiver_heading')}</h3>
                   <div className="whitespace-pre-line text-stone-300 text-sm">{t('reg_waiver_terms')}</div>
                 </div>
-                <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600"><label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={waiverAccepted} onChange={(e) => setWaiverAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" /><span className="text-stone-300 text-sm">{t('reg_waiver_acceptance')}</span></label></div>
-                {selectedPlanId !== 'enterprise' && (
-                  <div className="mb-6 p-4 rounded-lg border border-amber-500/50 bg-amber-500/10">
-                    <h3 className="font-semibold text-white mb-2">{t('reg_recurring_consent_heading')}</h3>
-                    <p className="text-sm text-stone-200">{t('reg_recurring_consent_terms')}</p>
+                <div className="mb-6 p-4 rounded-lg border border-amber-500/50 bg-amber-500/10">
+                  <h3 className="font-semibold text-white mb-2">{t('reg_recurring_consent_heading')}</h3>
+                  <p className="text-sm text-stone-200">{t('reg_recurring_consent_terms')}</p>
+                  {selectedPlan?.contactSales ? (
+                    <p className="text-sm text-stone-300 mt-2">An Enterprise quotation will be provided for acceptance before any recurring charge is enabled.</p>
+                  ) : (
                     <p className="text-sm text-stone-300 mt-2">
                       {t('reg_recurring_consent_fee', {
                         amount: (billingCycle === 'monthly' ? selectedPlan?.priceMonthly : selectedPlan?.priceYearly)?.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00',
                         period: billingCycle === 'monthly' ? t('reg_recurring_period_month') : t('reg_recurring_period_year')
                       })}
                     </p>
-                    <label className="mt-4 flex items-start gap-3 cursor-pointer">
-                      <input type="checkbox" checked={recurringConsentAccepted} onChange={(e) => setRecurringConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
-                      <span className="text-sm text-white">{t('reg_recurring_consent_checkbox')}</span>
-                    </label>
-                  </div>
-                )}
+                  )}
+                </div>
+                <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600">
+                  <h3 className="font-semibold text-white mb-3">Waiver / Agreement / Subscription</h3>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" required checked={registrationConsentAccepted} onChange={(e) => setRegistrationConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
+                    <span className="text-stone-300 text-sm">I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.</span>
+                  </label>
+                </div>
                 <div className="bg-stone-700/20 rounded-lg p-4 mb-6">
                   <h3 className="font-semibold text-white mb-2">{t('login_application_summary')}</h3>
                   <div className="grid grid-cols-2 gap-2 text-sm text-stone-400">

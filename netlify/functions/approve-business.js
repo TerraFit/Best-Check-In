@@ -90,7 +90,7 @@ export const handler = async function(event) {
     const trialStart = new Date(Date.UTC(datePart('year'), datePart('month') - 1, datePart('day') + 1, 0, 0, 0) - (2 * 60 * 60 * 1000));
     const trialEnd = new Date(trialStart.getTime() + 14 * 24 * 60 * 60 * 1000);
     const now = approvalTime.toISOString();
-    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}`, {
+    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&status=eq.pending&registration_payment_status=eq.verified&payment_mandate_id=not.is.null`, {
       method: 'PATCH',
       headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
       body: JSON.stringify({ status: 'approved', approved_at: now, subscription_status: 'trial', trial_scheduled_start: trialStart.toISOString(), trial_start: trialStart.toISOString(), trial_end: trialEnd.toISOString(), updated_at: now })

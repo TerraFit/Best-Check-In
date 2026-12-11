@@ -13,17 +13,25 @@ function config() {
   const profileId = process.env.PEACH_PROFILE_ID;
   const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
   const sdkUrl = process.env.PEACH_ORCHESTRATION_SDK_URL;
+  const deployContext = process.env.CONTEXT;
+  const peachEnvironment = process.env.PEACH_ENVIRONMENT;
+  const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
+  if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext) || peachEnvironment !== expectedEnvironment) {
+    throw new Error('Peach environment does not match the trusted Netlify deploy context');
+  }
   if (!url || !key || !apiKey || !profileId || !baseUrl || !sdkUrl) throw new Error('Registration payment service is not configured');
   let parsedBaseUrl;
   try { parsedBaseUrl = new URL(baseUrl); } catch { throw new Error('Invalid Peach Orchestration base URL'); }
-  if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.pathname !== '/' || !['app.sandbox-next.peachpayments.com', 'app.next.peachpayments.com'].includes(parsedBaseUrl.hostname)) throw new Error('Invalid Peach Orchestration base URL');
+  const expectedApiHost = expectedEnvironment === 'production' ? 'app.next.peachpayments.com' : 'app.sandbox-next.peachpayments.com';
+  if (parsedBaseUrl.protocol !== 'https:' || parsedBaseUrl.pathname !== '/' || parsedBaseUrl.hostname !== expectedApiHost) throw new Error('Peach API host does not match the trusted deploy environment');
   let parsedSdkUrl;
   try { parsedSdkUrl = new URL(sdkUrl); } catch { throw new Error('Invalid Peach SDK URL'); }
   const sdkHosts = {
     'sdk.sandbox-next.peachpayments.com': new RegExp('^/sandbox/web/[0-9][A-Za-z0-9._-]*/v1/HyperLoader[.]js$'),
     'sdk.next.peachpayments.com': new RegExp('^/prod/web/[0-9][A-Za-z0-9._-]*/v1/HyperLoader[.]js$')
   };
-  const allowedSdkPath = sdkHosts[parsedSdkUrl.hostname];
+  const expectedSdkHost = expectedEnvironment === 'production' ? 'sdk.next.peachpayments.com' : 'sdk.sandbox-next.peachpayments.com';
+  const allowedSdkPath = parsedSdkUrl.hostname === expectedSdkHost ? sdkHosts[parsedSdkUrl.hostname] : null;
   if (
     parsedSdkUrl.protocol !== 'https:' ||
     !allowedSdkPath ||
