@@ -99,7 +99,8 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
 
   const now = new Date();
   if (isSuccess(eventStatus)) {
-    if (attempt.status !== 'succeeded') {
+    const wasAlreadySucceeded = attempt.status === 'succeeded';
+    if (!wasAlreadySucceeded) {
       const updatedAttempt = await patchAttempt(attempt.id, {
         status: 'succeeded',
         provider_payment_id: paymentId,
@@ -142,7 +143,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
         updated_at: now.toISOString(),
       }),
     });
-    return { status: 'processed', reason: attempt.status === 'succeeded' ? 'already_succeeded_business_reconciled' : 'recurring_payment_succeeded' };
+    return { status: 'processed', reason: wasAlreadySucceeded ? 'already_succeeded_business_reconciled' : 'recurring_payment_succeeded' };
   }
 
   if (isFailure(eventStatus)) {

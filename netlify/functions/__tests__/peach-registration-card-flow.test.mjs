@@ -271,7 +271,7 @@ test('requires customer action returns only a validated Peach redirect URL', asy
 test('registration intent refuses production Peach configuration outside Production context', async () => {
   await withEnv(async () => {
     process.env.PEACH_ENVIRONMENT = 'production';
-    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ token }) });
+    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) });
     assert.equal(result.statusCode, 500);
     assert.match(JSON.parse(result.body).error, /Could not start card validation/);
   });
@@ -280,7 +280,7 @@ test('registration intent refuses production Peach configuration outside Product
 test('registration intent fails closed when Netlify deploy context is unavailable', async () => {
   await withEnv(async () => {
     delete process.env.CONTEXT;
-    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ token }) });
+    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) });
     assert.equal(result.statusCode, 500);
     assert.match(JSON.parse(result.body).error, /Could not start card validation/);
   });
