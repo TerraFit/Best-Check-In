@@ -44,6 +44,9 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, requestedBusinessId || null);
     if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ error: scope.error }) };
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const supabaseUrl = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_KEY;
     if (!supabaseUrl || !key) return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server configuration error' }) };

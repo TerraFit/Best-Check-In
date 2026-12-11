@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import rbac from './_rbac.cjs';
 
 const { requireBusinessActor, resolveTenant } = auth;
@@ -83,6 +84,8 @@ export const handler = async (event) => {
     const scope = resolveTenant(principal, body.businessId || null);
     if (!scope.ok) return response(scope.status, headers, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return response(subscriptionDenied.statusCode, headers, subscriptionDenied.body);
 
     const sessionRes = await fetch(
       `${supabaseUrl}/rest/v1/housekeeping_service_sessions?id=eq.${q(body.sessionId)}&business_id=eq.${q(businessId)}&status=eq.active&select=id,business_id,employee_id`,

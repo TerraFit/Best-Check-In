@@ -2,6 +2,7 @@
 // Conflict-prevention: only rooms that are active, available, and free for the stay
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const {
   authenticateRequest,
@@ -53,6 +54,9 @@ export const handler = async (event) => {
     const scope = resolveTenant(principal, businessId);
     if (!scope.ok) return authFailure(scope, headers);
     const authoritativeBusinessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'room_allocation');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
 
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;

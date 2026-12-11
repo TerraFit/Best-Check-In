@@ -263,8 +263,14 @@ export default function BusinessRegistration() {
     acknowledgeCorrect: false
   });
 
-  // Phase 3: Waiver
-  const [waiverAccepted, setWaiverAccepted] = useState(false);
+  // One affirmative selection covers the full registration agreement/waiver
+  // and recurring subscription billing consent.
+  const [registrationConsentAccepted, setRegistrationConsentAccepted] = useState(false);
+
+  // A changed plan, room capacity or billing cycle invalidates the previous consent.
+  useEffect(() => {
+    setRegistrationConsentAccepted(false);
+  }, [selectedPlanId, roomsCount, billingCycle]);
   const [captchaText, setCaptchaText] = useState('');
   const [captchaInput, setCaptchaInput] = useState('');
 
@@ -335,7 +341,7 @@ export default function BusinessRegistration() {
   };
 
   // Validate Phase 1 (UPDATED to include establishmentType)
-  const validatePhase1 = (): boolean => {
+  const validatePhase1 = (emailValue = businessData.email, confirmEmailValue = businessData.confirmEmail): boolean => {
     if (!businessData.legalName) {
       alert(t('error_required', { field: t('login_legal_name') }));
       return false;
@@ -364,11 +370,13 @@ export default function BusinessRegistration() {
       alert(t('reg_region_required', { region: regionLabel }));
       return false;
     }
-    if (!businessData.email) {
+    if (!emailValue.trim()) {
       alert(t('error_invalid_email'));
       return false;
     }
-    if (businessData.email !== businessData.confirmEmail) {
+    // Compare the live, normalized email values. Browser autofill/password
+    // managers can update an input without synchronizing React state.
+    if (emailValue.trim().toLowerCase() !== confirmEmailValue.trim().toLowerCase()) {
       alert(t('error_passwords_mismatch'));
       return false;
     }
@@ -380,7 +388,7 @@ export default function BusinessRegistration() {
   };
 
   // Validate Phase 2
-  const validatePhase2 = (): boolean => {
+  const validatePhase2 = (emailValue = directorData.email, confirmEmailValue = directorData.confirmEmail): boolean => {
     if (!directorData.name) {
       alert(t('error_first_name_required'));
       return false;
@@ -397,11 +405,13 @@ export default function BusinessRegistration() {
       alert(t('error_photo_required'));
       return false;
     }
-    if (!directorData.email) {
+    if (!emailValue.trim()) {
       alert(t('error_invalid_email'));
       return false;
     }
-    if (directorData.email !== directorData.confirmEmail) {
+    const normalizedEmail = emailValue.trim().toLowerCase();
+    const normalizedConfirmation = confirmEmailValue.trim().toLowerCase();
+    if (normalizedEmail !== normalizedConfirmation) {
       alert(t('error_passwords_mismatch'));
       return false;
     }
@@ -413,9 +423,20 @@ export default function BusinessRegistration() {
   };
 
   // Phase 1 Submit
-  const handlePhase1Submit = (e: React.FormEvent) => {
+  const handlePhase1Submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (validatePhase1()) {
+
+    // Read the submitted values directly so autofill cannot leave React state stale.
+    const formData = new FormData(e.currentTarget);
+    const emailValue = String(formData.get('businessEmail') ?? businessData.email).trim();
+    const confirmEmailValue = String(formData.get('businessConfirmEmail') ?? businessData.confirmEmail).trim();
+
+    if (validatePhase1(emailValue, confirmEmailValue)) {
+      setBusinessData((current) => ({
+        ...current,
+        email: emailValue,
+        confirmEmail: confirmEmailValue
+      }));
       setPhase(2);
       setTimeout(() => {
         document.getElementById('registration-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -424,9 +445,21 @@ export default function BusinessRegistration() {
   };
 
   // Phase 2 Submit
-  const handlePhase2Submit = (e: React.FormEvent) => {
+  const handlePhase2Submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (validatePhase2()) {
+
+    // Read the live form values as well as React state. Some browsers/password
+    // managers can populate an input without dispatching the React onChange event.
+    const formData = new FormData(e.currentTarget);
+    const emailValue = String(formData.get('directorEmail') ?? directorData.email).trim();
+    const confirmEmailValue = String(formData.get('directorConfirmEmail') ?? directorData.confirmEmail).trim();
+
+    if (validatePhase2(emailValue, confirmEmailValue)) {
+      setDirectorData((current) => ({
+        ...current,
+        email: emailValue,
+        confirmEmail: confirmEmailValue
+      }));
       setPhase(3);
       setTimeout(() => {
         document.getElementById('registration-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -445,8 +478,8 @@ export default function BusinessRegistration() {
       return;
     }
     
-    if (!waiverAccepted) {
-      alert(t('error_indemnity_required'));
+    if (!registrationConsentAccepted) {
+      alert('Please accept the Waiver / Agreement / Subscription terms before submitting your application.');
       return;
     }
     
@@ -506,6 +539,12 @@ export default function BusinessRegistration() {
             plan: selectedPlanId === 'enterprise' ? 'enterprise' : selectedPlanId,
             max_rooms: null,
             billing_cycle: billingCycle,
+            registration_consent_accepted: registrationConsentAccepted,
+            registration_consent_version: '2026-12-11-v1',
+            agreement_terms_snapshot: {
+              waiver: t('reg_waiver_terms'),
+              recurring_billing: t('reg_recurring_consent_terms')
+            },
             status: 'pending'
           }
         })
@@ -513,13 +552,15 @@ export default function BusinessRegistration() {
       
       const data = await response.json();
       
-      if (response.ok) {
-        navigate('/registration-pending', {
+      if (response.ok && data.registrationToken) {
+        navigate(`/registration-payment?token=${encodeURIComponent(data.registrationToken)}`, {
           state: {
             businessName: businessData.tradingName,
             email: businessData.email
           }
         });
+      } else if (response.ok) {
+        throw new Error('The application was created, but the secure card validation link was not returned. Please contact support before submitting again.');
       } else {
         alert(data.error || 'Registration failed. Please try again.');
       }
@@ -936,8 +977,8 @@ export default function BusinessRegistration() {
 
                 <h3 className="text-lg font-semibold text-white mt-6 mb-4 border-b border-stone-700 pb-2">{t('login_contact_information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" value={businessData.email} onChange={(e) => setBusinessData({ ...businessData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" value={businessData.confirmEmail} onChange={(e) => setBusinessData({ ...businessData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" name="businessEmail" autoComplete="email" value={businessData.email} onChange={(e) => setBusinessData({ ...businessData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" name="businessConfirmEmail" autoComplete="off" value={businessData.confirmEmail} onChange={(e) => setBusinessData({ ...businessData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_fixed_phone')}</label><input type="tel" value={businessData.fixedPhone} onChange={(e) => setBusinessData({ ...businessData, fixedPhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_mobile_phone')} *</label><input type="tel" value={businessData.mobilePhone} onChange={(e) => setBusinessData({ ...businessData, mobilePhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div className="md:col-span-2"><label className="block text-sm font-medium text-stone-300 mb-1">{t('reg_website_url')}</label><input type="url" value={businessData.website} onChange={(e) => setBusinessData({ ...businessData, website: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" placeholder="https://example.com" /></div>
@@ -960,8 +1001,8 @@ export default function BusinessRegistration() {
                 {!directorData.sameAddress && <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_residential_address')}</label><textarea rows={3} value={directorData.address} onChange={(e) => setDirectorData({ ...directorData, address: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" /></div>}
                 <h3 className="text-lg font-semibold text-white mt-6 mb-4 border-b border-stone-700 pb-2">{t('login_contact_information')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" value={directorData.email} onChange={(e) => setDirectorData({ ...directorData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
-                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" value={directorData.confirmEmail} onChange={(e) => setDirectorData({ ...directorData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_email_label')} *</label><input type="email" name="directorEmail" autoComplete="email" value={directorData.email} onChange={(e) => setDirectorData({ ...directorData, email: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
+                  <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_confirm_email')} *</label><input type="email" name="directorConfirmEmail" autoComplete="off" value={directorData.confirmEmail} onChange={(e) => setDirectorData({ ...directorData, confirmEmail: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_fixed_phone')}</label><input type="tel" value={directorData.fixedPhone} onChange={(e) => setDirectorData({ ...directorData, fixedPhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" /></div>
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_mobile_phone')} *</label><input type="tel" value={directorData.mobilePhone} onChange={(e) => setDirectorData({ ...directorData, mobilePhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                 </div>
@@ -977,7 +1018,27 @@ export default function BusinessRegistration() {
                   <h3 className="text-lg font-bold text-white mb-4">{t('reg_waiver_heading')}</h3>
                   <div className="whitespace-pre-line text-stone-300 text-sm">{t('reg_waiver_terms')}</div>
                 </div>
-                <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600"><label className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={waiverAccepted} onChange={(e) => setWaiverAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" /><span className="text-stone-300 text-sm">{t('reg_waiver_acceptance')}</span></label></div>
+                <div className="mb-6 p-4 rounded-lg border border-amber-500/50 bg-amber-500/10">
+                  <h3 className="font-semibold text-white mb-2">{t('reg_recurring_consent_heading')}</h3>
+                  <p className="text-sm text-stone-200">{t('reg_recurring_consent_terms')}</p>
+                  {selectedPlan?.contactSales ? (
+                    <p className="text-sm text-stone-300 mt-2">An Enterprise quotation will be provided for acceptance before any recurring charge is enabled.</p>
+                  ) : (
+                    <p className="text-sm text-stone-300 mt-2">
+                      {t('reg_recurring_consent_fee', {
+                        amount: (billingCycle === 'monthly' ? selectedPlan?.priceMonthly : selectedPlan?.priceYearly)?.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00',
+                        period: billingCycle === 'monthly' ? t('reg_recurring_period_month') : t('reg_recurring_period_year')
+                      })}
+                    </p>
+                  )}
+                </div>
+                <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600">
+                  <h3 className="font-semibold text-white mb-3">Waiver / Agreement / Subscription</h3>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" required checked={registrationConsentAccepted} onChange={(e) => setRegistrationConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
+                    <span className="text-stone-300 text-sm">I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.</span>
+                  </label>
+                </div>
                 <div className="bg-stone-700/20 rounded-lg p-4 mb-6">
                   <h3 className="font-semibold text-white mb-2">{t('login_application_summary')}</h3>
                   <div className="grid grid-cols-2 gap-2 text-sm text-stone-400">

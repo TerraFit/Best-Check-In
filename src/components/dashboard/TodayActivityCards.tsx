@@ -16,7 +16,8 @@ interface Guest {
   /** Readiness tone from canonical operational state (optional) */
   readinessTone?: ReadinessDotTone | null;
   onClick?: () => void;
-  food_restrictions?: Record<string, unknown>;
+  food_restrictions?: Record<string, unknown> | null;
+  has_food_restrictions?: boolean;
 }
 
 interface TodayActivityCardsProps {
@@ -56,6 +57,7 @@ export function TodayActivityCards({ arrivals, stayovers, checkouts }: TodayActi
   const { t } = useTranslation();
 
   const hasDietaryRestrictions = (guest: Guest): boolean => {
+    if (guest.has_food_restrictions === true) return true;
     const restrictions = guest.food_restrictions || {};
     return Object.entries(restrictions).some(([key, val]) => val === true && key !== 'other_text');
   };

@@ -37,9 +37,6 @@
     "xlsx"
   ]
 
-[functions."check-payment-status"]
-  schedule = "0 8 * * *"
-
 [functions."archive-old-bookings"]
   schedule = "0 2 * * *"
 

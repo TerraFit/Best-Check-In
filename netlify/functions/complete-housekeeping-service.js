@@ -4,6 +4,7 @@
 // are all established server-side before any write occurs.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import rbac from './_rbac.cjs';
 const { requireBusinessActor, resolveTenant } = auth;
 
@@ -88,6 +89,8 @@ export const handler = async (event) => {
     const write = { ...read, 'Content-Type': 'application/json', Prefer: 'return=representation' };
     const q = (v) => encodeURIComponent(v);
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return response(subscriptionDenied.statusCode, headers, subscriptionDenied.body);
 
     const sessionRes = await fetch(
       `${supabaseUrl}/rest/v1/housekeeping_service_sessions?id=eq.${q(sessionId)}&business_id=eq.${q(businessId)}&select=*`,

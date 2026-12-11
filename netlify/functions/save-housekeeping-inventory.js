@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 function response(statusCode, headers, payload) { return { statusCode, headers, body: JSON.stringify(payload) }; }
@@ -12,6 +13,8 @@ export const handler = async (event) => {
   if (!requireBusinessPermission(gate.principal, 'canManageSettings')) return authFailure({ status: 403, error: 'Missing permission: canManageSettings' }, headers);
   let body; try { body = JSON.parse(event.body || '{}'); } catch { return response(400, headers, { success:false, error:'Invalid JSON body' }); }
   const scope = resolveTenant(gate.principal, body.businessId || null); if (!scope.ok) return authFailure(scope, headers);
+  const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
   if (!Array.isArray(body.items)) return response(400, headers, { success:false, error:'items must be an array' });
   if (body.items.length > 200) return response(400, headers, { success:false, error:'Maximum 200 inventory items' });
   const items = body.items.map((item, index) => ({

@@ -63,6 +63,10 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, q.businessId || null);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
 
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_KEY;

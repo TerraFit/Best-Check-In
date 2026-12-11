@@ -280,6 +280,9 @@ exports.handler = async (event) => {
       };
     }
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const { bookingId, roomId, regenerate = true } = body;
 
     const supabaseUrl = process.env.SUPABASE_URL;

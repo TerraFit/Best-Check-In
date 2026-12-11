@@ -164,7 +164,7 @@ export async function resolveEffectivePlan(_supabaseIgnored, businessId) {
   let business = null;
   try {
     const rows = await supabaseFetch(
-      `businesses?id=eq.${encodeURIComponent(id)}&select=id,subscription_tier,current_plan,subscription_status,trial_end,billing_cycle,max_rooms,total_rooms&limit=1`
+      `businesses?id=eq.${encodeURIComponent(id)}&select=id,subscription_tier,current_plan,subscription_status,trial_start,trial_end,billing_cycle,max_rooms,total_rooms&limit=1`
     );
     business = rows?.[0] || null;
   } catch (err) {
@@ -244,6 +244,21 @@ export async function assertFeatureAccess(supabase, businessId, featureId) {
       body: { error: resolved.error || 'Business not found', code: 'BUSINESS_NOT_FOUND' },
     };
   }
+  const subscriptionStatus = String(resolved.business.subscription_status || '').toLowerCase();
+  if (['checkin_only', 'past_due', 'restricted'].includes(subscriptionStatus)) {
+    return {
+      statusCode: 403,
+      body: {
+        error: subscriptionStatus === 'restricted'
+          ? 'The 60-day recovery period has ended. This feature is unavailable until billing is restored.'
+          : 'This feature is temporarily unavailable during the 60-day restricted-access period.',
+        code: 'SUBSCRIPTION_RESTRICTED',
+        subscriptionStatus,
+        paymentGraceEndsAt: resolved.business.payment_grace_ends_at || null,
+      },
+    };
+  }
+
   const access = checkFeatureAccess(featureId, resolved.effectivePlan);
   if (access.allowed) return null;
   return {

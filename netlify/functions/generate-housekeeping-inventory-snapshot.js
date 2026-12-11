@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import { buildVisualPdf, textCmd, rectCmd } from './lib/analytics/reportBuilders/simplePdf.js';
 
 const { requireBusinessActor, resolveTenant, requireBusinessPermission } = auth;
@@ -14,6 +15,8 @@ export const handler = async (event) => {
   if (!requireBusinessPermission(gate.principal,'canViewHousekeeping')) return { statusCode:403, headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify({success:false,error:'Missing permission: canViewHousekeeping'}) };
   const scope = resolveTenant(gate.principal,event.queryStringParameters?.businessId || null);
   if (!scope.ok) return { statusCode:scope.status, headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify({success:false,error:scope.error}) };
+  const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(subscriptionDenied.body) };
 
   const qs=event.queryStringParameters||{};
   const bookingId=qs.bookingId ? String(qs.bookingId) : null;

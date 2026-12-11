@@ -47,6 +47,9 @@ exports.handler = async (event) => {
     const requestedBusinessId = event.queryStringParameters?.businessId || null;
     const scope = resolveBusinessId(gate.principal, requestedBusinessId);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const sessionId = event.queryStringParameters?.sessionId || null;
     const status = event.queryStringParameters?.status || null;

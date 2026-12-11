@@ -66,6 +66,9 @@ exports.handler = async (event) => {
       return response(403, { success: false, error: 'Forbidden' });
     }
     const businessId = requestedBusinessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+    if (subscriptionDenied) return response(subscriptionDenied.statusCode, subscriptionDenied.body);
 
     const dateFrom = q.dateFrom || q.startDate || body?.dateFrom || body?.startDate;
     const dateTo = q.dateTo || q.endDate || body?.dateTo || body?.endDate;

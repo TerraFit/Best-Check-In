@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "露营地",
   "reg_establishment_resort": "度假村",
   "reg_establishment_lodge": "旅舍",
-  "reg_establishment_self_catering": "自助式住宿"
+  "reg_establishment_self_catering": "自助式住宿",
+  "reg_recurring_consent_heading": "订阅自动续费授权",
+  "reg_recurring_consent_terms": "我授权 Aemara Group（FastCheckIn）在我的 14 天免费试用期结束后，自动收取所选订阅费用。试用期从我的申请获批次日南非时间 00:00 开始。试用期结束后，系统将按照所选月度或年度计费周期扣费，直至我取消订阅。",
+  "reg_recurring_consent_fee": "当前订阅费用为每{period} R{amount}，以南非兰特（ZAR）收取。银行卡验证和免费试用期间不会收取订阅费用。您可以在下一次计划扣款前，随时通过账单设置取消订阅。",
+  "reg_recurring_consent_checkbox": "我已阅读并明确同意上述自动续费条款，并授权 FastCheckIn 从我已保存的银行卡扣款。",
+  "reg_recurring_consent_required": "请先确认您同意自动续费，再继续操作。",
+  "reg_recurring_period_month": "月",
+  "reg_recurring_period_year": "年"
 }

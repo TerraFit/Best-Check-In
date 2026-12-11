@@ -107,8 +107,15 @@ export default function Billing() {
     message: string;
     charge: number;
     plan: string;
-    validUntil?: Date;
+    validUntil?: Date | string | null;
+    autoRenewEnabled?: boolean;
+    canCancel?: boolean;
+    subscriptionCancelledAt?: string | null;
+    cancellationEffectiveAt?: string | null;
+    recoveryDaysRemaining?: number | null;
+    guestCheckInEnabled?: boolean;
   } | null>(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
 
   // ============================================================
   // LOAD DATA
@@ -152,6 +159,31 @@ export default function Billing() {
       }
     } catch (error) {
       console.error('Error loading subscription status:', error);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    if (!businessId || cancelLoading) return;
+    const confirmed = window.confirm(
+      'Cancel automatic renewal? Your current trial or paid period will continue until its end. After that, the 60-day restricted-access period begins. Guest check-in will remain available during those 60 days, then new check-ins will be paused. Your records will be retained. A payment already submitted to Peach may still complete.'
+    );
+    if (!confirmed) return;
+
+    setCancelLoading(true);
+    try {
+      const response = await fetch('/.netlify/functions/cancel-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify({ businessId })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not cancel subscription');
+      await loadSubscriptionStatus();
+      alert(data.message || 'Automatic renewal has been cancelled.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not cancel subscription.');
+    } finally {
+      setCancelLoading(false);
     }
   };
 
@@ -375,6 +407,23 @@ export default function Billing() {
         {businessId && (
           <div className="max-w-2xl mx-auto mb-8">
             <SubscriptionStatus businessId={businessId} />
+            {subscriptionStatus?.canCancel && (
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  onClick={handleCancelSubscription}
+                  disabled={cancelLoading}
+                  className="px-5 py-2 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {cancelLoading ? 'Cancelling…' : 'Cancel automatic renewal'}
+                </button>
+              </div>
+            )}
+            {subscriptionStatus?.subscriptionCancelledAt && (
+              <p className="mt-3 text-center text-sm text-amber-700">
+                Automatic renewal is cancelled. Access continues until {subscriptionStatus.cancellationEffectiveAt ? new Date(subscriptionStatus.cancellationEffectiveAt).toLocaleDateString() : 'the end of your current period'}.
+              </p>
+            )}
           </div>
         )}
 

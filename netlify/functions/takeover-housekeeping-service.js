@@ -3,6 +3,7 @@
 // The original started_at and checklist state are preserved so takeover cannot reset the measured service time.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import rbac from './_rbac.cjs';
 
 const { requireBusinessActor, resolveTenant, authFailure } = auth;
@@ -75,6 +76,8 @@ export const handler = async (event) => {
   const scope = resolveTenant(principal, body.businessId || null);
   if (!scope.ok) return authFailure(scope, headers);
   const businessId = scope.businessId;
+  const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
   const supabaseUrl = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_KEY;
   if (!supabaseUrl || !key) return response(500, headers, { success: false, error: 'Server configuration error' });

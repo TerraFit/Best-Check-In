@@ -3,6 +3,7 @@
 // Authorization and tenant identity are authoritative on the server.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import rbac from './_rbac.cjs';
 
 const { requireBusinessActor, resolveTenant, authFailure } = auth;
@@ -62,6 +63,8 @@ export const handler = async (event) => {
     const scope = resolveTenant(principal, body.businessId || null);
     if (!scope.ok) return authFailure(scope, headers);
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const { taskId, serviceType } = body;
     if (!taskId || !serviceType) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'taskId and serviceType are required' }) };
     if (!Object.prototype.hasOwnProperty.call(DEFAULT_TARGETS, serviceType)) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'Unsupported service type' }) };
