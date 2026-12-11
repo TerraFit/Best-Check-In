@@ -285,3 +285,14 @@ test('registration intent fails closed when Netlify deploy context is unavailabl
     assert.match(JSON.parse(result.body).error, /Could not start card validation/);
   });
 });
+
+test('confirmation endpoint refuses Production Peach settings outside Production context', async () => {
+  await withEnv(async () => {
+    process.env.PEACH_ENVIRONMENT = 'production';
+    let calledPeach = false;
+    global.fetch = async () => { calledPeach = true; throw new Error('Peach must not be called'); };
+    const result = await handler(event());
+    assert.equal(result.statusCode, 503);
+    assert.equal(calledPeach, false);
+  });
+});

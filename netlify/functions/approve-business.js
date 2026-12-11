@@ -111,7 +111,7 @@ export const handler = async function(event) {
     }
 
     const updatedBusiness = updatedData?.[0];
-    if (!updatedBusiness) return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to finalize business approval' }) };
+    if (!updatedBusiness) return { statusCode: 409, headers, body: JSON.stringify({ error: 'This application has already been approved or its status changed. Refresh the pending applications list.' }) };
 
     console.log(`✅ Business status updated to approved for: ${business.trading_name}`);
 
