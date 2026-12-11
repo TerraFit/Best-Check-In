@@ -4,7 +4,8 @@
 
 create table if not exists public.registration_consent_records (
   id uuid primary key default gen_random_uuid(),
-  business_id uuid not null references public.businesses(id) on delete cascade,
+  -- Retain the audit record even if the corresponding business row is later removed.
+  business_id uuid not null,
   consent_version text not null,
   accepted_at timestamptz not null,
   accepted_ip inet not null,
@@ -28,8 +29,9 @@ create index if not exists registration_consent_records_business_idx
   on public.registration_consent_records (business_id, accepted_at desc);
 
 alter table public.registration_consent_records enable row level security;
-revoke all on public.registration_consent_records from anon, authenticated;
-revoke update, delete on public.registration_consent_records from service_role;
+-- New public-schema objects may receive broad default grants. Revoke all
+-- privileges first, then expose only server-side SELECT/INSERT to service_role.
+revoke all on public.registration_consent_records from anon, authenticated, service_role;
 grant select, insert on public.registration_consent_records to service_role;
 
 -- Serialize token issuance per business, invalidate previous unused tokens,
