@@ -45,6 +45,10 @@ The following migrations are not present in the inspected Staging migration hist
 
 Do not apply these migrations to Production until Staging verification is complete and Production rollout is separately approved.
 
+## Unresolved recovery-period wording discrepancy
+
+The PR #84 description still describes a **30-day** check-in-only recovery period and full restriction on Day 30. The current PR #86 lifecycle code and its migration use a **60-day** recovery period. The recurring-billing tests also assert 60 days. This audit has not changed that commercial policy; the product owner must confirm which period is authoritative and then align PR descriptions, code, tests, and customer-facing terms before merge.
+
 ## Application/database contract
 
 - `registration_consent_records` is server-write-only through the service role. It records both agreement/waiver acceptance and recurring-billing consent from the single required registration checkbox, with server timestamp, IP, user agent, plan, billing cycle, server-calculated amount/currency, consent version, and the accepted terms snapshot/hash.
