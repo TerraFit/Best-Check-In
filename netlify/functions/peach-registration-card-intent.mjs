@@ -14,9 +14,8 @@ function config() {
   const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
   const sdkUrl = process.env.PEACH_ORCHESTRATION_SDK_URL;
   const deployContext = process.env.CONTEXT;
-  const peachEnvironment = process.env.PEACH_ENVIRONMENT;
   const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
-  if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext) || peachEnvironment !== expectedEnvironment) {
+  if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext)) {
     throw new Error('Peach environment does not match the trusted Netlify deploy context');
   }
   if (!url || !key || !apiKey || !profileId || !baseUrl || !sdkUrl) throw new Error('Registration payment service is not configured');
