@@ -80,7 +80,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
   }
 
   const attempts = await getRows(
-    `subscription_payment_attempts?id=eq.${encodeURIComponent(attemptId)}&business_id=eq.${encodeURIComponent(businessId)}&provider=eq.peach&select=id,business_id,billing_period_start,amount,currency,provider_payment_id,status,attempt_number,idempotency_key&limit=1`
+    `subscription_payment_attempts?id=eq.${encodeURIComponent(attemptId)}&business_id=eq.${encodeURIComponent(businessId)}&provider=eq.peach&select=id,business_id,billing_period_start,amount,currency,provider_payment_id,status,attempt_number,idempotency_key,completed_at&limit=1`
   );
   const attempt = attempts?.[0];
   if (!attempt) return { status: 'ignored', reason: 'payment_attempt_not_found' };
@@ -98,6 +98,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
   }
 
   const now = new Date();
+  const paymentCompletedAt = attempt.completed_at || now.toISOString();
   if (isSuccess(eventStatus)) {
     const wasAlreadySucceeded = attempt.status === 'succeeded';
     if (!wasAlreadySucceeded) {
@@ -138,7 +139,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
         payment_restricted_at: null,
         payment_due_date: nextDue,
         next_billing_date: nextDue,
-        last_payment_date: now.toISOString(),
+        last_payment_date: paymentCompletedAt,
         trial_end: null,
         updated_at: now.toISOString(),
       }),
@@ -188,7 +189,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
           payment_last_error: errorMessage,
           payment_grace_ends_at: graceEnd,
           payment_restricted_at: restrictedAt,
-          payment_attempted_at: now.toISOString(),
+          payment_attempted_at: paymentCompletedAt,
           updated_at: now.toISOString(),
         }),
       });
