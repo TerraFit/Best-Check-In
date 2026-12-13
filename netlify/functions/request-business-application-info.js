@@ -52,7 +52,7 @@ export const handler = async (event) => {
     if (process.env.RESEND_API_KEY) {
       try {
         const appUrl = (process.env.PUBLIC_APP_URL || process.env.DEPLOY_PRIME_URL || process.env.DEPLOY_URL || process.env.URL || 'https://fastcheckin.co.za').replace(/\/$/, '');
-        const link = `${appUrl}/application-review?token=${encodeURIComponent(token)}&request=${encodeURIComponent(request.id)}`;
+        const link = `${appUrl}/application-review?request=${encodeURIComponent(request.id)}#token=${encodeURIComponent(token)}`;
         const safeBusinessName = escapeHtml(business.trading_name);
         const safeMessage = escapeHtml(message.trim());
         const safeLink = escapeHtml(link);
