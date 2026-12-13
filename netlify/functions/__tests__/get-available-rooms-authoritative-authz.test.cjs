@@ -69,6 +69,9 @@ test('authorized business actor uses authoritative tenant for both queries', asy
   const urls = [];
   global.fetch = async (url) => {
     urls.push(String(url));
+    if (String(url).includes('/businesses?')) {
+      return jsonResponse([{ id: 'biz-a', status: 'approved', subscription_status: 'active' }]);
+    }
     if (String(url).includes('/rooms?')) {
       return jsonResponse([{ id: 'room-a', business_id: 'biz-a', room_number: 1, active: true }]);
     }
@@ -81,10 +84,11 @@ test('authorized business actor uses authoritative tenant for both queries', asy
   assert.equal(JSON.parse(response.body).success, true);
 });
 
-test('database failures do not expose upstream details', async () => {
+test('subscription database failures fail closed without exposing upstream details', async () => {
   global.fetch = async () => jsonResponse({ error: 'secret database connection details' }, 500);
   const response = await loadHandler()(event({ token: token() }));
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 503);
+  assert.match(response.body, /Subscription access could not be verified/);
   assert.doesNotMatch(response.body, /secret database connection details/);
 });
 
