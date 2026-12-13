@@ -32,6 +32,7 @@ The following migrations are not present in the inspected Staging migration hist
 3. `20261211120000_registration_consent_and_setup_token_rotation.sql`
    - Creates append-only `registration_consent_records`.
    - Adds the transactional `issue_business_account_setup_token` RPC, which invalidates prior unused tokens and inserts the replacement under a per-business row lock.
+   - Adds `approve_business_if_review_clear` and a review-request insert trigger. Both approval and new review requests serialize on the business row, preventing approval from racing a newly opened information request.
 
 ## Safe rollout sequence
 
@@ -55,3 +56,5 @@ The initial recovery policy is **30 days**, aligned with PR #84. PR #86 code, te
 - The consent table grants the service role only SELECT and INSERT; application code cannot update, delete, or truncate consent evidence.
 - Enterprise quotation requests are recorded with `pricing_status = 'quotation_required'` and no amount. Automatic recurring billing remains disabled until a fixed quote is accepted through a separate consent step.
 - Setup-token issuance uses `issue_business_account_setup_token`; password setup continues to consume the token atomically through `set_business_password_with_application_token`.
+- Administrator approval uses `approve_business_if_review_clear`; a trigger locks and validates the pending business row before a new applicant review request can be inserted.
+- New applicant review, password setup, and card-validation links carry bearer tokens in URL fragments. The frontend strips the token from the address bar and sends it to the relevant function in a POST body.
