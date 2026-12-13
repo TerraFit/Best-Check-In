@@ -249,8 +249,11 @@ async function finishEvent(id, status, error = null) {
 
 export const handler = async () => {
   try {
+    const staleProcessingBefore = encodeURIComponent(
+      new Date(Date.now() - 15 * 60 * 1000).toISOString()
+    );
     const events = await getRows(
-      'peach_webhook_events?processing_status=in.(received,failed)&order=received_at.asc&limit=100&select=id,webhook_id,event_type,event_status,payload,received_at,processing_status,processing_attempts,next_retry_at'
+      `peach_webhook_events?or=(processing_status.in.(received,failed),and(processing_status.eq.processing,processing_started_at.lt.${staleProcessingBefore}))&order=received_at.asc&limit=100&select=id,webhook_id,event_type,event_status,payload,received_at,processing_status,processing_attempts,next_retry_at,processing_started_at`
     );
     const results = [];
 
