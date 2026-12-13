@@ -41,7 +41,7 @@ export function TrialBanner({ subscriptionStatus, trialDaysLeft, trialEnd }: Tri
         <div className="rounded-lg border-l-4 border-red-500 bg-red-50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-semibold text-red-900">Your 60-day recovery period has ended.</p>
+              <p className="font-semibold text-red-900">Your 30-day recovery period has ended.</p>
               <p className="mt-1 text-sm text-red-800">New guest check-ins are paused. Your dashboard overview remains available and your records are retained. Restore billing to resume guest check-in and full operations.</p>
             </div>
             <button onClick={() => navigate('/business/billing')} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Restore access →</button>
