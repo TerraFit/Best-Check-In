@@ -20,7 +20,7 @@ const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceKey, bus
   });
   if (!tokenResponse.ok) throw new Error('Could not create applicant account setup token');
 
-  const setupUrl = `${getAppBaseUrl(event)}/set-password/${encodeURIComponent(setupToken)}`;
+  const setupUrl = `${getAppBaseUrl(event)}/set-password#token=${encodeURIComponent(setupToken)}`;
   const businessName = String(business.trading_name || 'your business');
   const plan = String(business.current_plan || business.subscription_tier || 'selected package');
   const billingCycle = String(business.billing_cycle || 'monthly').toLowerCase();
