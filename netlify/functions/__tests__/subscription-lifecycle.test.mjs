@@ -140,7 +140,7 @@ test('trial-end charge persists attempt before Peach and activates only on Peach
   });
 });
 
-test('cancellation prevents the scheduled trial-end debit and starts a 60-day recovery period', async () => {
+test('cancellation prevents the scheduled trial-end debit and starts a 30-day recovery period', async () => {
   await withEnv(async () => {
     const business = dueTrial({
       auto_renew_enabled: false,
@@ -155,11 +155,11 @@ test('cancellation prevents the scheduled trial-end debit and starts a 60-day re
     assert.equal(body.results[0].action, 'checkin_only');
     assert.equal(state.peachCalls.length, 0);
     assert.equal(business.subscription_status, 'checkin_only');
-    assert.equal(new Date(business.payment_grace_ends_at).getTime() - new Date(business.payment_restricted_at).getTime(), 60 * 86400000);
+    assert.equal(new Date(business.payment_grace_ends_at).getTime() - new Date(business.payment_restricted_at).getTime(), 30 * 86400000);
   });
 });
 
-test('a definite Peach decline starts 60-day recovery and schedules a retry', async () => {
+test('a definite Peach decline starts 30-day recovery and schedules a retry', async () => {
   await withEnv(async () => {
     const business = dueTrial();
     const state = makeFetch({ business, peachResponse: { id: 'pay_declined_1', status: 'failed', error_code: 'DO_NOT_HONOR' } });
@@ -172,7 +172,7 @@ test('a definite Peach decline starts 60-day recovery and schedules a retry', as
     assert.equal(state.attempts[0].status, 'failed');
     assert.ok(state.attempts[0].next_retry_at);
     assert.equal(business.subscription_status, 'checkin_only');
-    assert.equal(new Date(business.payment_grace_ends_at).getTime() - new Date(business.payment_restricted_at).getTime(), 60 * 86400000);
+    assert.equal(new Date(business.payment_grace_ends_at).getTime() - new Date(business.payment_restricted_at).getTime(), 30 * 86400000);
   });
 });
 
