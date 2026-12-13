@@ -178,7 +178,7 @@ async function processRecurringPayment(event, payload, content, metadata, eventS
     const business = businesses?.[0];
     if (business) {
       const restrictedAt = business.payment_restricted_at || now.toISOString();
-      const graceEnd = new Date(new Date(restrictedAt).getTime() + 60 * 86400000).toISOString();
+      const graceEnd = new Date(new Date(restrictedAt).getTime() + 30 * 86400000).toISOString();
       await supabase(`businesses?id=eq.${encodeURIComponent(businessId)}`, {
         method: 'PATCH',
         headers: { Prefer: 'return=minimal' },
