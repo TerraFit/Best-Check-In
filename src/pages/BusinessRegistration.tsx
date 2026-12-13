@@ -161,7 +161,7 @@ const pricingPlans = PLAN_ORDER.filter((id) => id !== 'enterprise').map((id) => 
 }));
 
 export default function BusinessRegistration() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { region, isSouthAfricanMarket, fxRates } = useMarket();
@@ -540,11 +540,8 @@ export default function BusinessRegistration() {
             max_rooms: null,
             billing_cycle: billingCycle,
             registration_consent_accepted: registrationConsentAccepted,
+            consent_language: language,
             registration_consent_version: '2026-12-11-v1',
-            agreement_terms_snapshot: {
-              waiver: t('reg_waiver_terms'),
-              recurring_billing: t('reg_recurring_consent_terms')
-            },
             status: 'pending'
           }
         })
