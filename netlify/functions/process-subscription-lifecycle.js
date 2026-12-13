@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const GRACE_DAYS = 60;
+const GRACE_DAYS = 30;
 const MAX_ATTEMPTS = 4;
 const RETRY_DELAY_DAYS = [1, 3, 7];
 const FROM = 'FastCheckIn <billing@fastcheckin.co.za>';
@@ -135,7 +135,7 @@ async function beginRestrictedPeriod(business, now, reason) {
     billingEmail(
       business,
       reason === 'cancelled' ? 'Subscription cancelled' : reason === 'consent_required' ? 'Billing authorisation required' : 'Payment needs attention',
-      `${reason === 'cancelled' ? 'Automatic renewal has been cancelled.' : reason === 'consent_required' ? 'We do not have recorded permission to charge your saved card automatically, so no subscription debit has been submitted.' : 'We could not complete the subscription payment.'} Your overview and guest check-in will remain available for 60 days, until ${new Date(graceEnd).toLocaleDateString('en-ZA')}. Other operational features are restricted during this period. At the end of the 60 days, new guest check-ins will also be paused. Your records will be retained.`
+      `${reason === 'cancelled' ? 'Automatic renewal has been cancelled.' : reason === 'consent_required' ? 'We do not have recorded permission to charge your saved card automatically, so no subscription debit has been submitted.' : 'We could not complete the subscription payment.'} Your overview and guest check-in will remain available for 30 days, until ${new Date(graceEnd).toLocaleDateString('en-ZA')}. Other operational features are restricted during this period. At the end of the 30 days, new guest check-ins will also be paused. Your records will be retained.`
     ),
   );
   return { action: 'checkin_only', graceEndsAt: graceEnd };
@@ -447,7 +447,7 @@ async function processCharge(business, periodStart, now) {
       business,
       `payment-failed:${periodStart}:${attemptNumber}`,
       'We could not process your FastCheckIn subscription payment',
-      billingEmail(business, 'Payment needs attention', `We could not process your subscription payment. Your overview and guest check-in remain available during the 60-day recovery period, until ${new Date(graceEndsAt).toLocaleDateString('en-ZA')}. Other operational features are restricted. Please contact FastCheckIn support to arrange payment recovery. ${nextRetryAt ? `We will retry automatically on or after ${new Date(nextRetryAt).toLocaleDateString('en-ZA')}.` : 'Automatic retries have ended.'}`),
+      billingEmail(business, 'Payment needs attention', `We could not process your subscription payment. Your overview and guest check-in remain available during the 30-day recovery period, until ${new Date(graceEndsAt).toLocaleDateString('en-ZA')}. Other operational features are restricted. Please contact FastCheckIn support to arrange payment recovery. ${nextRetryAt ? `We will retry automatically on or after ${new Date(nextRetryAt).toLocaleDateString('en-ZA')}.` : 'Automatic retries have ended.'}`),
     );
     return { action: 'payment_failed', attempt: attemptNumber, nextRetryAt };
   }
@@ -485,7 +485,7 @@ async function processBusiness(business, now) {
         business,
         `payment-restricted:${business.payment_restricted_at || business.payment_grace_ends_at}`,
         'Your FastCheckIn recovery period has ended',
-        billingEmail(business, 'Guest check-in is now paused', 'Your 60-day recovery period has ended. Your overview remains available, but new guest check-ins are paused until billing is restored. Your records have been retained.'),
+        billingEmail(business, 'Guest check-in is now paused', 'Your 30-day recovery period has ended. Your overview remains available, but new guest check-ins are paused until billing is restored. Your records have been retained.'),
       );
       return { action: 'restricted' };
     }
