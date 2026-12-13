@@ -13,7 +13,8 @@ export default function SetPassword() {
       // Strip bearer credentials from the address bar and current history entry.
       url.searchParams.delete('token');
       url.hash = '';
-      const cleanPath = `${url.pathname}${url.search}`;
+      const cleanPathname = routeToken ? url.pathname.replace(/\/set-password\/[^/]+$/, '/set-password') : url.pathname;
+      const cleanPath = `${cleanPathname}${url.search}`;
       window.history.replaceState({}, document.title, cleanPath);
     }
     return value;
