@@ -550,7 +550,7 @@ export default function BusinessRegistration() {
       const data = await response.json();
       
       if (response.ok && data.registrationToken) {
-        navigate(`/registration-payment?token=${encodeURIComponent(data.registrationToken)}`, {
+        navigate(`/registration-payment#token=${encodeURIComponent(data.registrationToken)}`, {
           state: {
             businessName: businessData.tradingName,
             email: businessData.email
