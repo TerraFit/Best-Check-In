@@ -5,6 +5,7 @@ import { Resend } from 'resend';
 import { buildRegistrationCardEmail } from './lib/registration-card-email.js';
 import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
+import { getRegistrationConsentTerms } from './lib/registration-consent-terms.js';
 
 // ============================================================
 // HELPER FUNCTIONS
@@ -170,17 +171,21 @@ export const handler = async (event) => {
     const recurringConsentIp = typeof rawConsentIp === 'string' && isIP(rawConsentIp.trim()) ? rawConsentIp.trim() : null;
     const recurringConsentUserAgent = String(requestHeaders['user-agent'] || requestHeaders['User-Agent'] || '').slice(0, 1000) || null;
     const consentVersion = '2026-12-11-v1';
-    const consentTerms = business.agreement_terms_snapshot && typeof business.agreement_terms_snapshot === 'object'
-      ? {
-          waiver: String(business.agreement_terms_snapshot.waiver || '').slice(0, 20000),
-          recurring_billing: String(business.agreement_terms_snapshot.recurring_billing || '').slice(0, 10000)
-        }
-      : null;
-    if (!recurringConsentIp || !recurringConsentUserAgent || !consentTerms?.waiver || !consentTerms?.recurring_billing) {
+    let consentTerms;
+    try {
+      // Never trust legal text supplied by the browser. Resolve the exact
+      // versioned wording from the repository's approved locale catalogue.
+      consentTerms = getRegistrationConsentTerms(business.consent_language);
+    } catch (error) {
+      console.error('[register-business] Canonical consent terms unavailable:', error?.message || error);
+      return { statusCode: 503, headers, body: JSON.stringify({ error: 'Registration consent terms are temporarily unavailable. Please try again later.' }) };
+    }
+    if (!recurringConsentIp || !recurringConsentUserAgent) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Consent evidence could not be recorded. Please refresh the registration page and try again.' }) };
     }
     const consentTermsSnapshot = {
       version: consentVersion,
+      locale: consentTerms.locale,
       checkbox_label: 'Waiver / Agreement / Subscription',
       checkbox_text: 'I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.',
       waiver: consentTerms.waiver,
