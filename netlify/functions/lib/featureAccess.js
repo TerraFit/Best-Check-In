@@ -250,8 +250,8 @@ export async function assertFeatureAccess(supabase, businessId, featureId) {
       statusCode: 403,
       body: {
         error: subscriptionStatus === 'restricted'
-          ? 'The 60-day recovery period has ended. This feature is unavailable until billing is restored.'
-          : 'This feature is temporarily unavailable during the 60-day restricted-access period.',
+          ? 'The 30-day recovery period has ended. This feature is unavailable until billing is restored.'
+          : 'This feature is temporarily unavailable during the 30-day restricted-access period.',
         code: 'SUBSCRIPTION_RESTRICTED',
         subscriptionStatus,
         paymentGraceEndsAt: resolved.business.payment_grace_ends_at || null,
