@@ -64,7 +64,7 @@ export const handler = async function(event) {
     const business = Array.isArray(businesses) ? businesses[0] : null;
     if (!business || business.status !== 'approved') return { statusCode: 403, headers, body: JSON.stringify({ error: 'Guest check-in is not available for this establishment' }) };
     if (business.subscription_status === 'restricted') {
-      return { statusCode: 403, headers, body: JSON.stringify({ error: 'Guest check-in is paused because the 60-day recovery period has ended.', code: 'SUBSCRIPTION_RESTRICTED' }) };
+      return { statusCode: 403, headers, body: JSON.stringify({ error: 'Guest check-in is paused because the 30-day recovery period has ended.', code: 'SUBSCRIPTION_RESTRICTED' }) };
     }
 
     // This endpoint remains anonymous because it is called during guest
