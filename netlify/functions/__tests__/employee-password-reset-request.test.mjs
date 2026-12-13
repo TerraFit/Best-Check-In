@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handler } from '../employee-password-reset-request.js';
 
+const TEST_SENDER_ID = 'TEST_SENDER_ID';
 const envKeys = [
   'SUPABASE_URL', 'SUPABASE_SERVICE_KEY',
   'ESMS_AFRICA_API_URL', 'ESMS_AFRICA_API_KEY', 'ESMS_AFRICA_SENDER_ID'
@@ -14,7 +15,7 @@ async function withEnv(run) {
   process.env.SUPABASE_SERVICE_KEY = 'service-role-test-key';
   process.env.ESMS_AFRICA_API_URL = 'https://sms.example.test/api/messages/send';
   process.env.ESMS_AFRICA_API_KEY = 'sms-test-key';
-  process.env.ESMS_AFRICA_SENDER_ID = 'FASTCI';
+  process.env.ESMS_AFRICA_SENDER_ID = TEST_SENDER_ID;
   try { await run(); } finally {
     global.fetch = originalFetch;
     for (const key of envKeys) {
@@ -93,7 +94,7 @@ test('SMS recovery fails closed when endpoint, API key, sender ID or HTTPS confi
   });
 });
 
-test('SMS recovery sends the configured FASTCI sender ID and returns generic success', async () => {
+test('SMS recovery sends the configured test sender ID and returns generic success', async () => {
   await withEnv(async () => {
     const state = mockFetch();
     const result = await handler(request());
@@ -105,7 +106,7 @@ test('SMS recovery sends the configured FASTCI sender ID and returns generic suc
     assert.equal(state.resetDeleted, false);
     assert.equal(state.providerCalls.length, 1);
     assert.equal(state.providerCalls[0].headers.Authorization, 'Bearer sms-test-key');
-    assert.equal(state.providerCalls[0].body.sender_id, 'FASTCI');
+    assert.equal(state.providerCalls[0].body.sender_id, TEST_SENDER_ID);
     assert.equal(state.providerCalls[0].body.to, '+27821234567');
     assert.match(state.providerCalls[0].body.text, /expires in 10 minutes/);
   });
