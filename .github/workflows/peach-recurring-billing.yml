@@ -35,8 +35,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Run core security and authorization regression tests
-        run: npm run test:phase0 && npm run test:phase1 && npm run test:wave2
+      - name: Run phase 0 security and authorization tests
+        run: npm run test:phase0
+      - name: Run phase 1 core regression tests
+        run: npm run test:phase1
+      - name: Run Wave 2 tenant authorization tests
+        run: npm run test:wave2
       - name: Validate pricing and translations
         run: npm run test:pricing && npm run i18n:validate
       - name: Run Peach billing safety tests
