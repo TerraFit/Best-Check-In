@@ -102,3 +102,18 @@ test('approved business cannot check in new guests after the 30-day recovery per
     restore();
   }
 });
+
+test('pending application cannot inherit guest check-in access from a recovery status', async () => {
+  const restore = withBusiness({
+    id: 'business-1',
+    status: 'pending',
+    subscription_status: 'checkin_only',
+  });
+  try {
+    const denied = await assertSubscriptionAccess('business-1', 'guest_checkin');
+    assert.equal(denied.statusCode, 403);
+    assert.equal(denied.body.code, 'APPLICATION_PENDING');
+  } finally {
+    restore();
+  }
+});
