@@ -3,8 +3,21 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo';
 
 export default function SetPassword() {
-  const { token } = useParams<{ token: string }>();
+  const { token: routeToken } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const [token] = useState(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const value = routeToken || fragment.get('token') || url.searchParams.get('token') || '';
+    if (value) {
+      // Strip bearer credentials from the address bar and current history entry.
+      url.searchParams.delete('token');
+      url.hash = '';
+      const cleanPath = `${url.pathname}${url.search}`;
+      window.history.replaceState({}, document.title, cleanPath);
+    }
+    return value;
+  });
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -17,7 +30,11 @@ export default function SetPassword() {
     // Verify token is valid
     const verifyToken = async () => {
       try {
-        const response = await fetch(`/.netlify/functions/verify-application-setup-token?token=${token}`);
+        const response = await fetch('/.netlify/functions/verify-application-setup-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token })
+        });
         const data = await response.json();
         if (!data.valid) {
           setValidToken(false);
@@ -31,6 +48,9 @@ export default function SetPassword() {
     
     if (token) {
       verifyToken();
+    } else {
+      setValidToken(false);
+      setError('This setup link is invalid or has expired');
     }
   }, [token]);
 
