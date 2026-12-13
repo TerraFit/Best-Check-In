@@ -51,5 +51,10 @@ comment on column public.businesses.payment_grace_ends_at is
 comment on column public.businesses.payment_restricted_at is
   'Timestamp when restricted-access mode began; data is retained after the grace period.';
 
--- Preserve existing recovery deadlines. This migration must not extend
--- any existing customer's 30-day recovery period.
+-- Backfill the original restriction start from the existing deadline.
+-- Do not change payment_grace_ends_at: existing customer deadlines remain intact.
+update public.businesses
+set payment_restricted_at = payment_grace_ends_at - interval '30 days'
+where subscription_status in ('checkin_only', 'past_due')
+  and payment_grace_ends_at is not null
+  and payment_restricted_at is null;
