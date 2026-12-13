@@ -36,6 +36,10 @@ function jsonResponse(body, status = 200) {
   };
 }
 
+function approvedBusiness(id = 'biz-a') {
+  return [{ id, status: 'approved', subscription_status: 'active' }];
+}
+
 function setConfiguredEnv() {
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_KEY = 'service-key';
@@ -176,6 +180,7 @@ test('booking belonging to another business cannot be used', async () => {
   const urls = [];
   global.fetch = async (url) => {
     urls.push(String(url));
+    if (String(url).includes('/businesses?')) return jsonResponse(approvedBusiness());
 
     return jsonResponse([{
       id: 'booking-1',
@@ -207,7 +212,8 @@ test('submitted email must match the authoritative booking email', async () => {
       options,
     });
 
-    if (urls.length === 1) {
+    if (String(url).includes('/businesses?')) return jsonResponse(approvedBusiness());
+    if (urls.length === 2) {
       return jsonResponse([{
         id: 'booking-1',
         business_id: 'biz-a',
@@ -240,6 +246,7 @@ test('email matching is normalized before authoritative comparison', async () =>
   const urls = [];
   global.fetch = async (url) => {
     urls.push(String(url));
+    if (String(url).includes('/businesses?')) return jsonResponse(approvedBusiness());
 
     return jsonResponse([{
       id: 'booking-1',
@@ -309,8 +316,9 @@ test('booking validation failure prevents profile mutation', async () => {
   setConfiguredEnv();
 
   const urls = [];
-  global.fetch = async () => {
-    urls.push('fetch');
+  global.fetch = async (url) => {
+    urls.push(String(url));
+    if (String(url).includes('/businesses?')) return jsonResponse(approvedBusiness());
     return {
       ok: false,
       status: 503,
@@ -326,7 +334,7 @@ test('booking validation failure prevents profile mutation', async () => {
   }));
 
   assert.equal(response.statusCode, 502);
-  assert.equal(urls.length, 1);
+  assert.equal(urls.length, 2);
 });
 
 test('malicious business override cannot escape the booking tenant', async () => {
@@ -335,20 +343,14 @@ test('malicious business override cannot escape the booking tenant', async () =>
   const urls = [];
   global.fetch = async (url) => {
     urls.push(String(url));
+    if (String(url).includes('/businesses?')) return jsonResponse(approvedBusiness('biz-b'));
 
-    if (urls.length === 1) {
-      return jsonResponse([{
+    return jsonResponse([{
         id: 'booking-a',
         business_id: 'biz-a',
         guest_email: 'guest@example.com',
         status: 'confirmed',
       }]);
-    }
-
-    return jsonResponse({
-      email: 'guest@example.com',
-    });
-  };
 
   const handler = loadHandler();
   const response = await handler(event({
