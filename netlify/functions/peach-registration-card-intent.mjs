@@ -173,7 +173,7 @@ export const handler = async (event) => {
           mandate_type: { multi_use: { amount: amountLimit, currency: pricing.currency || 'ZAR' } }
         },
         metadata: { business_id: business.id, purpose: 'fastcheckin_registration_card_mandate', plan_id: plan, billing_cycle: business.billing_cycle || 'monthly', recurring_consent_version: business.recurring_consent_version, recurring_consent_amount_minor_units: acceptedAmountMinor },
-        return_url: `${getAppBaseUrl(event)}/registration-payment?token=${encodeURIComponent(registrationToken)}`,
+        return_url: `${getAppBaseUrl(event)}/registration-payment#token=${encodeURIComponent(registrationToken)}`,
         is_iframe_redirection_enabled: true
       })
     });
