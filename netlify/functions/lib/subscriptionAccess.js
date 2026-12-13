@@ -32,9 +32,13 @@ export async function assertSubscriptionAccess(businessId, capability) {
 
   // Pending applicants may use the dashboard/account and billing surfaces,
   // but cannot invoke operational APIs before administrator approval.
-  if (isNotApproved || isApplicationPending) allowed = RESTRICTED_ALLOWED.has(capability);
-  if (status === 'checkin_only' || status === 'past_due') allowed = GRACE_ALLOWED.has(capability);
-  if (status === 'restricted') allowed = RESTRICTED_ALLOWED.has(capability);
+  if (isNotApproved || isApplicationPending) {
+    allowed = RESTRICTED_ALLOWED.has(capability);
+  } else if (status === 'checkin_only' || status === 'past_due') {
+    allowed = GRACE_ALLOWED.has(capability);
+  } else if (status === 'restricted') {
+    allowed = RESTRICTED_ALLOWED.has(capability);
+  }
 
   if (allowed) return null;
   return {
