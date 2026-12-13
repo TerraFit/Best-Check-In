@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handler } from '../register-business.js';
+import { getRegistrationConsentTerms } from '../lib/registration-consent-terms.js';
 
 const savedEnv = {};
 const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'RESEND_API_KEY'];
@@ -26,6 +27,7 @@ const business = (overrides = {}) => ({
   total_rooms: 1,
   plan: 'starter',
   billing_cycle: 'monthly',
+  consent_language: 'en',
   agreement_terms_snapshot: {
     waiver: 'Full waiver text shown to the applicant.',
     recurring_billing: 'Recurring billing terms shown to the applicant.'
@@ -107,7 +109,38 @@ test('registration records both consent facts and server-calculated subscription
     assert.equal(consentRow.currency, 'ZAR');
     assert.equal(consentRow.accepted_ip, '198.51.100.10');
     assert.equal(consentRow.user_agent, 'FastCheckIn consent test');
-    assert.equal(consentRow.terms_snapshot.waiver, 'Full waiver text shown to the applicant.');
+    assert.equal(consentRow.terms_snapshot.waiver, getRegistrationConsentTerms('en').waiver);
+    assert.equal(consentRow.terms_snapshot.recurring_billing, getRegistrationConsentTerms('en').recurring_billing);
+    assert.notEqual(consentRow.terms_snapshot.waiver, 'Full waiver text shown to the applicant.');
+    assert.equal(consentRow.terms_snapshot.locale, 'en');
     assert.match(consentRow.terms_sha256, /^[a-f0-9]{64}$/);
+  });
+});
+
+test('registration consent uses the approved translated terms rather than browser-supplied text', async () => {
+  await withSetup(async () => {
+    let consentRow = null;
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || 'GET';
+      if (target.includes('/rest/v1/businesses?email=') && method === 'GET') return response([]);
+      if (target.endsWith('/rest/v1/businesses') && method === 'POST') return response([{ id: 'business-fr' }]);
+      if (target.endsWith('/rest/v1/registration_consent_records') && method === 'POST') {
+        consentRow = JSON.parse(options.body)[0];
+        return response([]);
+      }
+      if (target.endsWith('/rest/v1/registration_application_tokens') && method === 'POST') return response([]);
+      if (target.includes('/rest/v1/registration_application_tokens?token_hash=') && method === 'PATCH') return response([]);
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+    const result = await handler(event(business({
+      registration_consent_accepted: true,
+      consent_language: 'fr-FR',
+      agreement_terms_snapshot: { waiver: 'ATTACKER MODIFIED TERMS', recurring_billing: 'NO REAL CONSENT' }
+    })));
+    assert.equal(result.statusCode, 200);
+    assert.equal(consentRow.terms_snapshot.locale, 'fr');
+    assert.equal(consentRow.terms_snapshot.waiver, getRegistrationConsentTerms('fr').waiver);
+    assert.notEqual(consentRow.terms_snapshot.waiver, 'ATTACKER MODIFIED TERMS');
   });
 });
