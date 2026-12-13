@@ -80,7 +80,9 @@ test('authorized business actor uses authoritative tenant for both queries', asy
 
   const response = await loadHandler()(event({ token: token() }));
   assert.equal(response.statusCode, 200);
-  assert.ok(urls.every((url) => url.includes('business_id=eq.biz-a')));
+  const operationalQueries = urls.filter((url) => url.includes('/rooms?') || url.includes('/bookings?'));
+  assert.equal(operationalQueries.length, 2);
+  assert.ok(operationalQueries.every((url) => url.includes('business_id=eq.biz-a')));
   assert.equal(JSON.parse(response.body).success, true);
 });
 
