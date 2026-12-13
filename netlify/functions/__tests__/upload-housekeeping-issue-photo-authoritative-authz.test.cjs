@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '../..', '..');
 const FILE = path.join(ROOT, 'netlify/functions/upload-housekeeping-issue-photo.js');
@@ -38,7 +39,10 @@ function loadHandler({ gate = { ok: true, principal: { business_id: 'biz-a' } },
     setTimeout,
     clearTimeout,
   };
-  vm.runInNewContext(SOURCE, sandbox, { filename: FILE });
+  vm.runInNewContext(SOURCE, sandbox, {
+    filename: FILE,
+    importModuleDynamically: (specifier) => import(pathToFileURL(path.resolve(path.dirname(FILE), specifier)).href),
+  });
   return module.exports.handler;
 }
 
