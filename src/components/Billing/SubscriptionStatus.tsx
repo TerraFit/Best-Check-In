@@ -127,14 +127,14 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
 
         {isCheckinOnly && (
           <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-900">
-            Guest check-in and the dashboard overview remain available for {status.recoveryDaysRemaining ?? 'the'} remaining days of the 60-day recovery period. Operational features are restricted.
+            Guest check-in and the dashboard overview remain available for {status.recoveryDaysRemaining ?? 'the'} remaining days of the 30-day recovery period. Operational features are restricted.
             {status.paymentLastError && <p className="mt-2 text-xs">Payment response: {status.paymentLastError}</p>}
           </div>
         )}
 
         {isRestricted && (
           <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-900">
-            The 60-day recovery period has ended. New guest check-ins are paused, but the dashboard overview and existing records remain available.
+            The 30-day recovery period has ended. New guest check-ins are paused, but the dashboard overview and existing records remain available.
             {status.paymentLastError && <p className="mt-2 text-xs">Payment response: {status.paymentLastError}</p>}
           </div>
         )}
