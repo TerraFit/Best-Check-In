@@ -243,3 +243,52 @@ test('a webhook event abandoned in processing is reclaimed after the stale-claim
     assert.equal(finalStatus, 'ignored');
   });
 });
+
+test('a webhook from a different Peach profile is ignored without changing a business', async () => {
+  await withEnv(async () => {
+    let finalStatus = null;
+    let businessPatched = false;
+    const event = {
+      id: 15,
+      webhook_id: 'evt-wrong-profile',
+      event_type: 'payment.succeeded',
+      event_status: 'succeeded',
+      payload: {
+        content: {
+          id: 'pay-wrong-profile',
+          status: 'succeeded',
+          profile_id: 'different-profile',
+          metadata: {
+            purpose: 'fastcheckin_subscription_recurring_charge',
+            business_id: 'business-1',
+            payment_attempt_id: 'attempt-1'
+          }
+        }
+      },
+      processing_status: 'received',
+      processing_attempts: 0
+    };
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || 'GET';
+      if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') return response([event]);
+      if (target.includes('/rest/v1/peach_webhook_events?id=eq.15') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        if (patch.processing_status === 'processing') return response([{ id: 15 }]);
+        finalStatus = patch.processing_status;
+        return response([]);
+      }
+      if (target.includes('/rest/v1/businesses') && method === 'PATCH') {
+        businessPatched = true;
+        return response([]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+    const result = await handler();
+    const body = JSON.parse(result.body);
+    assert.equal(result.statusCode, 200);
+    assert.equal(body.results[0].status, 'ignored');
+    assert.equal(finalStatus, 'ignored');
+    assert.equal(businessPatched, false);
+  });
+});
