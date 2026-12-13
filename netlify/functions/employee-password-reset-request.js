@@ -1,4 +1,7 @@
-const crypto = require('crypto');
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 const { phoneDigitVariants } = require('./_housekeepingServiceAuth.cjs');
 
 const headers = {
@@ -85,7 +88,7 @@ async function sendSms(to, code) {
   console.log('eSMS Africa SMS accepted for delivery');
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 
