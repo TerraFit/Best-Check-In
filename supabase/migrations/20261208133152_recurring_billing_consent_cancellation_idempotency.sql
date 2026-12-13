@@ -47,15 +47,9 @@ create index if not exists peach_webhook_events_retry_due_idx
 comment on column public.businesses.auto_renew_enabled is
   'True only after explicit, recorded customer consent to recurring Peach charges.';
 comment on column public.businesses.payment_grace_ends_at is
-  'End of the 60-day restricted-access recovery period after cancellation or payment failure.';
+  'End of the 30-day restricted-access recovery period after cancellation or payment failure.';
 comment on column public.businesses.payment_restricted_at is
   'Timestamp when restricted-access mode began; data is retained after the grace period.';
 
--- Existing accounts already in the former 30-day recovery state receive the
--- agreed 60-day period, measured from the original restriction start.
-update public.businesses
-set payment_restricted_at = coalesce(payment_restricted_at, payment_grace_ends_at - interval '30 days'),
-    payment_grace_ends_at = payment_grace_ends_at + interval '30 days'
-where subscription_status in ('checkin_only', 'past_due')
-  and payment_grace_ends_at is not null
-  and payment_restricted_at is null;
+-- Preserve existing recovery deadlines. This migration must not extend
+-- any existing customer's 30-day recovery period.
