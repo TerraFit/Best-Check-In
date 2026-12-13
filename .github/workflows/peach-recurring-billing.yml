@@ -38,7 +38,7 @@ jobs:
       - name: Run phase 0 security tests
         run: node --test netlify/functions/__tests__/phase0-security.test.cjs
       - name: Run housekeeping upload authorization tests
-        run: node --test netlify/functions/__tests__/upload-housekeeping-issue-photo-authoritative-authz.test.cjs
+        run: node --experimental-vm-modules --test netlify/functions/__tests__/upload-housekeeping-issue-photo-authoritative-authz.test.cjs
       - name: Run booking archive authorization tests
         run: node --test netlify/functions/__tests__/archive-old-bookings-authoritative-authz.test.cjs
       - name: Run PayFast authorization tests
