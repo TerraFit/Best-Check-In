@@ -45,7 +45,7 @@ export const handler = async (event) => {
     const request = await findRequest(url, key, token, requestId);
     if (!request) return reply(404, { error: 'This review link is invalid or has expired' });
 
-    if (method === 'GET') {
+    if (method === 'GET' || body.action === 'load') {
       return reply(200, {
         success: true,
         request: {
