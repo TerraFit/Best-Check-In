@@ -67,7 +67,7 @@ export const handler = async (event) => {
     }
 
     const appUrl = getAppBaseUrl(event);
-    const validationUrl = `${appUrl}/registration-payment?token=${encodeURIComponent(token)}`;
+    const validationUrl = `${appUrl}/registration-payment#token=${encodeURIComponent(token)}`;
     const email = buildRegistrationCardEmail({ businessName: business.trading_name, validationUrl });
 
     try {
