@@ -49,7 +49,7 @@ export async function handler(event) {
     const businesses = await businessResponse.json();
     const business = businesses?.[0];
     if (!business || business.id !== String(body.business_id) || business.status !== 'approved' || business.service_paused === true || business.subscription_status === 'restricted') {
-      return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: business?.subscription_status === 'restricted' ? 'Guest check-in is paused because the 60-day recovery period has ended.' : 'Check-in is not available for this establishment' }) };
+      return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: business?.subscription_status === 'restricted' ? 'Guest check-in is paused because the 30-day recovery period has ended.' : 'Check-in is not available for this establishment' }) };
     }
 
     const cleanName = (name) => {
