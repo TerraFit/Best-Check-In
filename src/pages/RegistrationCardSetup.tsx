@@ -24,7 +24,19 @@ const getPeachLocale = (): string => {
 export default function RegistrationCardSetup() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const token = params.get('token') || '';
+  const [token] = useState(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const value = fragment.get('token') || url.searchParams.get('token') || '';
+    if (value) {
+      // Keep the short-lived application capability out of browser history,
+      // referrer headers and subsequent URL-based requests.
+      url.searchParams.delete('token');
+      url.hash = '';
+      window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
+    }
+    return value;
+  });
   const hyperRef = useRef<any>(null);
   const elementsRef = useRef<any>(null);
   const paymentElementRef = useRef<any>(null);
@@ -213,7 +225,7 @@ export default function RegistrationCardSetup() {
       const result = await hyperRef.current.confirmPayment({
         elements: elementsRef.current,
         confirmParams: {
-          return_url: `${window.location.origin}/registration-payment?token=${encodeURIComponent(token)}`
+          return_url: `${window.location.origin}/registration-payment#token=${encodeURIComponent(token)}`
         },
         redirect: 'if_required'
       });
