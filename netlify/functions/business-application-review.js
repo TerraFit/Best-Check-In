@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
+const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const hasMatchingFileSignature = (bytes, contentType) => {
@@ -33,19 +33,20 @@ async function findRequest(url, key, token, requestId) {
 export const handler = async (event) => {
   const method = String(event.httpMethod || 'GET').toUpperCase();
   if (method === 'OPTIONS') return reply(204, {});
-  if (!['GET', 'POST'].includes(method)) return reply(405, { error: 'Method not allowed' });
+  // Capability tokens are accepted only in POST bodies, never query strings.
+  if (method !== 'POST') return reply(405, { error: 'Method not allowed' });
   try {
     const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
     const key = process.env.SUPABASE_SERVICE_KEY;
     if (!url || !key) return reply(500, { error: 'Service unavailable' });
-    const body = method === 'POST' ? JSON.parse(event.body || '{}') : (event.queryStringParameters || {});
+    const body = JSON.parse(event.body || '{}');
     const token = body.token;
     const requestId = body.requestId || body.request;
     if (typeof token !== 'string' || token.length < 32 || token.length > 128 || typeof requestId !== 'string') return reply(400, { error: 'A valid secure review link is required' });
     const request = await findRequest(url, key, token, requestId);
     if (!request) return reply(404, { error: 'This review link is invalid or has expired' });
 
-    if (method === 'GET' || body.action === 'load') {
+    if (body.action === 'load') {
       return reply(200, {
         success: true,
         request: {
