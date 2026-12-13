@@ -195,3 +195,51 @@ test('replayed success repairs business state when payment attempt was already m
     assert.equal(eventStatus, 'processed');
   });
 });
+
+test('a webhook event abandoned in processing is reclaimed after the stale-claim timeout', async () => {
+  await withEnv(async () => {
+    let finalStatus = null;
+    const event = {
+      id: 14,
+      webhook_id: 'evt-abandoned',
+      event_type: 'payment.succeeded',
+      event_status: 'succeeded',
+      payload: {
+        content: {
+          id: 'pay-unrelated',
+          status: 'succeeded',
+          metadata: { purpose: 'fastcheckin_registration_card_mandate', business_id: 'business-1' }
+        }
+      },
+      processing_status: 'processing',
+      processing_attempts: 1,
+      processing_started_at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      next_retry_at: null
+    };
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || 'GET';
+      if (target.includes('/rest/v1/peach_webhook_events?') && method === 'GET') {
+        assert.match(target, /processing_started_at/);
+        assert.match(target, /processing_status\.eq\.processing/);
+        return response([event]);
+      }
+      if (target.includes('/rest/v1/peach_webhook_events?id=eq.14') && method === 'PATCH') {
+        const patch = JSON.parse(options.body);
+        if (patch.processing_status === 'processing') {
+          event.processing_status = 'processing';
+          event.processing_started_at = patch.processing_started_at;
+          return response([{ id: 14 }]);
+        }
+        finalStatus = patch.processing_status;
+        return response([]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${target}`);
+    };
+    const result = await handler();
+    const body = JSON.parse(result.body);
+    assert.equal(result.statusCode, 200);
+    assert.equal(body.results[0].status, 'ignored');
+    assert.equal(finalStatus, 'ignored');
+  });
+});
