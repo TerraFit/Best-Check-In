@@ -28,7 +28,7 @@ The following migrations are not present in the inspected Staging migration hist
    - Adds recurring-consent and cancellation fields to `businesses`.
    - Adds idempotency/retry fields to `subscription_payment_attempts`.
    - Adds retry-processing fields to `peach_webhook_events`.
-   - Includes the existing-account transition from the former 30-day restricted-access period to 60 days.
+   - Preserves existing customers' original 30-day recovery deadlines; it does not extend them.
 3. `20261211120000_registration_consent_and_setup_token_rotation.sql`
    - Creates append-only `registration_consent_records`.
    - Adds the transactional `issue_business_account_setup_token` RPC, which invalidates prior unused tokens and inserts the replacement under a per-business row lock.
@@ -47,7 +47,7 @@ Do not apply these migrations to Production until Staging verification is comple
 
 ## Unresolved recovery-period wording discrepancy
 
-The PR #84 description still describes a **30-day** check-in-only recovery period and full restriction on Day 30. The current PR #86 lifecycle code and its migration use a **60-day** recovery period. The recurring-billing tests also assert 60 days. This audit has not changed that commercial policy; the product owner must confirm which period is authoritative and then align PR descriptions, code, tests, and customer-facing terms before merge.
+The initial recovery policy is **30 days**, aligned with PR #84. PR #86 code, tests, migration comments, and customer-facing wording must preserve that period. The migration must not extend existing customers' recovery deadlines. A possible 60-day extension is a future conversion experiment and must be implemented only after reviewing recovery and conversion data; it is not part of this rollout.
 
 ## Application/database contract
 
