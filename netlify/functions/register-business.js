@@ -394,7 +394,7 @@ export const handler = async (event) => {
       try {
         const resend = new Resend(process.env.RESEND_API_KEY);
         const appUrl = getAppBaseUrl(event);
-        const cardSetupLink = `${appUrl}/registration-payment?token=${encodeURIComponent(registrationToken)}`;
+        const cardSetupLink = `${appUrl}/registration-payment#token=${encodeURIComponent(registrationToken)}`;
         const email = buildRegistrationCardEmail({ businessName: business.trading_name, validationUrl: cardSetupLink });
         const sendResult = await resend.emails.send({
           from: 'FastCheckIn <noreply@fastcheckin.co.za>',
