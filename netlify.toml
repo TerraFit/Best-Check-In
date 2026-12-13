@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 [functions]
   directory = "netlify/functions"
@@ -82,11 +82,11 @@
     Cache-Control = "public, max-age=86400"
 
 [context.production.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
   NPM_VERSION = "10"
 
 [context.deploy-preview.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 [context.branch-deploy.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
