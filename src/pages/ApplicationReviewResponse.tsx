@@ -6,7 +6,19 @@ type UploadFile = { filename: string; contentType: string; base64: string };
 
 export default function ApplicationReviewResponse() {
   const [params] = useSearchParams();
-  const token = params.get('token') || '';
+  const [token] = useState(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const value = fragment.get('token') || url.searchParams.get('token') || '';
+    if (value) {
+      // Remove bearer credentials from the address bar/history before making
+      // any network request. New links carry the token only in the fragment.
+      url.searchParams.delete('token');
+      url.hash = '';
+      window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
+    }
+    return value;
+  });
   const requestId = params.get('request') || '';
   const [request, setRequest] = useState<ReviewRequest | null>(null);
   const [responseText, setResponseText] = useState('');
@@ -21,8 +33,11 @@ export default function ApplicationReviewResponse() {
     const load = async () => {
       try {
         if (!token || !requestId) throw new Error('This secure review link is incomplete.');
-        const query = new URLSearchParams({ token, request: requestId });
-        const result = await fetch(`/.netlify/functions/business-application-review?${query.toString()}`);
+        const result = await fetch('/.netlify/functions/business-application-review', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'load', token, requestId })
+        });
         const data = await result.json();
         if (!result.ok || !data.success) throw new Error(data.error || 'Could not load the review request.');
         if (active) {
