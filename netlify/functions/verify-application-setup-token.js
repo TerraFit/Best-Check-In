@@ -3,16 +3,19 @@ import crypto from 'node:crypto';
 const headers = {
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS'
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
 export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
-  if (event.httpMethod !== 'GET') return { statusCode: 405, headers, body: JSON.stringify({ valid: false }) };
+  if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ valid: false }) };
 
-  const token = event.queryStringParameters?.token || '';
+  let token = '';
+  try { token = JSON.parse(event.body || '{}')?.token || ''; }
+  catch { return { statusCode: 400, headers, body: JSON.stringify({ valid: false }) }; }
   if (typeof token !== 'string' || token.length < 32 || token.length > 128) {
     return { statusCode: 200, headers, body: JSON.stringify({ valid: false }) };
   }
