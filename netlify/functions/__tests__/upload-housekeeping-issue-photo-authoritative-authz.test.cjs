@@ -9,8 +9,15 @@ const FILE = path.join(ROOT, 'netlify/functions/upload-housekeeping-issue-photo.
 const SOURCE = fs.readFileSync(FILE, 'utf8');
 
 const ORIGINAL_ENV = { ...process.env };
+const ORIGINAL_FETCH = global.fetch;
 
 function loadHandler({ gate = { ok: true, principal: { business_id: 'biz-a' } }, scope = { ok: true, businessId: 'biz-a' }, fetchImpl } = {}) {
+  // The function now checks subscription state through the shared REST client.
+  // Mock that module-level fetch separately from the VM's storage-upload fetch.
+  global.fetch = async () => ({
+    ok: true,
+    text: async () => JSON.stringify([{ id: 'biz-a', status: 'approved', subscription_status: 'active' }]),
+  });
   const module = { exports: {} };
   const sandbox = {
     module,
@@ -48,6 +55,7 @@ function parseBody(response) {
 
 test.afterEach(() => {
   process.env = { ...ORIGINAL_ENV };
+  global.fetch = ORIGINAL_FETCH;
 });
 
 test('authenticated tenant can upload and storage path uses the authoritative tenant', async () => {
