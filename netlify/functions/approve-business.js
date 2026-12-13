@@ -90,15 +90,29 @@ export const handler = async function(event) {
     const trialStart = new Date(Date.UTC(datePart('year'), datePart('month') - 1, datePart('day') + 1, 0, 0, 0) - (2 * 60 * 60 * 1000));
     const trialEnd = new Date(trialStart.getTime() + 14 * 24 * 60 * 60 * 1000);
     const now = approvalTime.toISOString();
-    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&status=eq.pending&registration_payment_status=eq.verified&payment_mandate_id=not.is.null`, {
-      method: 'PATCH',
-      headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-      body: JSON.stringify({ status: 'approved', approved_at: now, subscription_status: 'trial', trial_scheduled_start: trialStart.toISOString(), trial_start: trialStart.toISOString(), trial_end: trialEnd.toISOString(), updated_at: now })
+    // The database transaction rechecks card validation and outstanding
+    // review requests while holding the business row lock. The insert trigger
+    // on review requests takes the same lock, closing the check/update race.
+    const updateResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/approve_business_if_review_clear`, {
+      method: 'POST',
+      headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_business_id: business.id,
+        p_approved_at: now,
+        p_trial_start: trialStart.toISOString(),
+        p_trial_end: trialEnd.toISOString()
+      })
     });
 
     if (!updateResponse.ok) {
       const errorText = await updateResponse.text();
-      console.error('Error updating business status:', updateResponse.status, errorText);
+      console.error('Atomic business approval rejected:', updateResponse.status, errorText);
+      if (/OUTSTANDING_REVIEW_REQUESTS/.test(errorText)) {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: 'The applicant must respond to all outstanding information requests before approval.' }) };
+      }
+      if (/APPLICATION_NOT_PENDING|CARD_VALIDATION_REQUIRED/.test(errorText)) {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: 'This application is no longer eligible for approval. Refresh the pending applications list.' }) };
+      }
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to approve business' }) };
     }
 
