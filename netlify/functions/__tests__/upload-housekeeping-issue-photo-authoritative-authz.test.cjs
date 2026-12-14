@@ -29,7 +29,11 @@ async function loadHandler({ gate = { ok: true, principal: { business_id: 'biz-a
     setTimeout,
     clearTimeout,
   });
-  const module = new vm.SourceTextModule(SOURCE, { context, identifier: FILE });
+  const module = new vm.SourceTextModule(SOURCE, {
+    context,
+    identifier: FILE,
+    importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+  });
 
   await module.link(async (specifier) => {
     if (specifier === 'node:crypto') {
