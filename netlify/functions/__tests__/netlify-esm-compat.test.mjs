@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 
 process.env.SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.SUPABASE_SERVICE_KEY ??= 'test-service-key';
@@ -36,4 +39,9 @@ test('registration consent terms load all canonical JSON locales as ESM', async 
     assert.ok(terms.waiver.trim());
     assert.ok(terms.recurring_billing.trim());
   }
+});
+
+test('legacy Netlify handlers retain explicit CommonJS module format', () => {
+  assert.equal(typeof require('../generate-housekeeping-tasks.cjs').handler, 'function');
+  assert.equal(typeof require('../get-housekeeping-tasks.cjs').handler, 'function');
 });

@@ -40,7 +40,7 @@ function loadCommonJsExports(relativeFile, exportNames, { stubAuth = false } = {
     clearInterval,
   };
 
-  const sourceForTest = relativeFile === 'netlify/functions/generate-housekeeping-tasks.js'
+  const sourceForTest = relativeFile === 'netlify/functions/generate-housekeeping-tasks.cjs'
     ? `${source}\nmodule.exports.generateSchedule = generateSchedule;\nmodule.exports.serviceForToday = serviceForToday;`
     : source;
 
@@ -79,7 +79,7 @@ const stayDates = loadCommonJsExports('netlify/functions/lib/stayDates.js', [
 ]);
 
 const housekeepingGenerator = loadCommonJsExports(
-  'netlify/functions/generate-housekeeping-tasks.js',
+  'netlify/functions/generate-housekeeping-tasks.cjs',
   ['generateSchedule', 'serviceForToday'],
   { stubAuth: true }
 );
@@ -315,7 +315,7 @@ test('Phase 1 overdue skip flow: only the oldest of multiple overdue Refresh tas
   const employeeUi = readSource('src/components/housekeeping/EmployeeHousekeepingTasks.tsx');
   const api = readSource('src/services/housekeepingApi.ts');
   const endpoint = readSource('netlify/functions/skip-oldest-housekeeping-service.js');
-  const taskLoader = readSource('netlify/functions/get-housekeeping-tasks.js');
+  const taskLoader = readSource('netlify/functions/get-housekeeping-tasks.cjs');
   const taskTypes = readSource('src/types/housekeeping.ts');
   assert.match(ui, /skippableTaskIds/);
   assert.match(ui, /housekeeping_skip_oldest/);
