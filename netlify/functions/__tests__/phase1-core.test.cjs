@@ -72,7 +72,7 @@ function loadTypeScriptExports(relativeFile, exportNames) {
   return selectExports(module.exports, exportNames);
 }
 
-const stayDates = loadCommonJsExports('netlify/functions/lib/stayDates.js', [
+const stayDates = loadCommonJsExports('netlify/functions/lib/stayDates.cjs', [
   'calculateCheckOutDate',
   'normalizeNights',
   'parseIsoDate',
