@@ -1,8 +1,10 @@
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const SERVICE_TYPES = ['refresh', 'full_service', 'deep_cleaning', 'mattress_flip_air', 'checkout_inspection'];
 const QUALITY_RESULTS = ['pending', 'passed', 'passed_with_minor_issue', 'failed_rework_required'];
@@ -52,7 +54,7 @@ function out(m) {
 }
 function dateOnly(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null; }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return response(204, {});
   if (event.httpMethod !== 'GET') return response(405, { success: false, error: 'Method Not Allowed' });
   try {

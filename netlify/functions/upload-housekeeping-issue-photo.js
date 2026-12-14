@@ -1,10 +1,12 @@
-const crypto = require('crypto');
-const { authenticateHousekeepingServiceLive, resolveBusinessId } = require('./_housekeepingServiceAuth.cjs');
+import crypto from 'node:crypto';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { authenticateHousekeepingServiceLive, resolveBusinessId } = housekeepingServiceAuth;
 
 function decode(dataUrl) { const match = String(dataUrl || '').match(/^data:([A-Za-z0-9/+.-]+);base64,(.+)$/); return match ? { mimeType: match[1], buffer: Buffer.from(match[2], 'base64') } : null; }
 function ext(mime) { if (mime.includes('png')) return 'png'; if (mime.includes('webp')) return 'webp'; return 'jpg'; }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };

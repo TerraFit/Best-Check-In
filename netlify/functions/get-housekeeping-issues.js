@@ -1,4 +1,6 @@
-const { authenticateHousekeepingServiceLive, resolveBusinessId, MANAGE_HIERARCHY } = require('./_housekeepingServiceAuth.cjs');
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { authenticateHousekeepingServiceLive, resolveBusinessId, MANAGE_HIERARCHY } = housekeepingServiceAuth;
 
 const ISSUE_SELECT = [
   'id',
@@ -36,7 +38,7 @@ const headers = {
 
 const response = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return response(204, {});
   if (event.httpMethod !== 'GET') return response(405, { error: 'Method Not Allowed' });
 

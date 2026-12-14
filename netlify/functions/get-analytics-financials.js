@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+import jwt from 'jsonwebtoken';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -44,7 +44,7 @@ function supabaseHeaders(extra = {}) {
   };
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return response(204, {});
   if (!['GET', 'PUT'].includes(event.httpMethod)) return response(405, { success: false, error: 'Method Not Allowed' });
 

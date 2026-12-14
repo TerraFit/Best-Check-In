@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
-import { createRequire } from 'node:module';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
 
-const require = createRequire(import.meta.url);
-const { phoneDigitVariants } = require('./_housekeepingServiceAuth.cjs');
+const { phoneDigitVariants } = housekeepingServiceAuth;
 
 const headers = {
   'Content-Type': 'application/json',

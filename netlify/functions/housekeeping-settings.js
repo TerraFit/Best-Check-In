@@ -2,13 +2,15 @@
 // GET / POST housekeeping policy settings per business
 // Auth: same JWT / business-tenant model as housekeeping service-performance endpoints.
 
-const { authenticateHousekeepingServiceLive, resolveBusinessId } = require('./_housekeepingServiceAuth.cjs');
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { authenticateHousekeepingServiceLive, resolveBusinessId } = housekeepingServiceAuth;
 
 const VALID_POLICIES = new Set(['eco', 'standard', 'premium', 'custom']);
 const SETTINGS_SELECT = 'id,business_id,policy,custom_refresh_interval,custom_full_interval,allow_skip_refresh,mandatory_checkout_fs,auto_generate,created_at,updated_at';
 const DEFAULTS = { policy: 'standard', custom_refresh_interval: 2, custom_full_interval: 3, allow_skip_refresh: true, mandatory_checkout_fs: true, auto_generate: true };
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',

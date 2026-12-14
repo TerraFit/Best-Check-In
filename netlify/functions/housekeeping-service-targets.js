@@ -1,15 +1,17 @@
 // Housekeeping service targets, including optional room-type overrides.
 // Auth required. business_id is bound from JWT; client cannot override tenant scope.
 
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const ALLOWED = new Set(['refresh', 'full_service', 'deep_cleaning', 'mattress_flip_air', 'checkout_inspection']);
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',

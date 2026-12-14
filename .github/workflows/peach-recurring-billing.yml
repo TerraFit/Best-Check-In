@@ -35,6 +35,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Verify Netlify function ES module entrypoints
+        run: npm run test:netlify-esm
       - name: Run phase 0 security tests
         run: node --test netlify/functions/__tests__/phase0-security.test.cjs
       - name: Run housekeeping upload authorization tests

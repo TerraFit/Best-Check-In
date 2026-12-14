@@ -1,15 +1,17 @@
 // Housekeeping service timer configuration.
 // Auth required. business_id is bound from JWT; client cannot override tenant scope.
 
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const SETTINGS_SELECT = 'id,business_id,warning_minutes,final_countdown_seconds,voice_enabled,sound_enabled,allow_pause,created_at,updated_at';
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',

@@ -1,20 +1,29 @@
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
+import af from '../../../src/i18n/translations/af.json' with { type: 'json' };
+import ar from '../../../src/i18n/translations/ar.json' with { type: 'json' };
+import de from '../../../src/i18n/translations/de.json' with { type: 'json' };
+import en from '../../../src/i18n/translations/en.json' with { type: 'json' };
+import es from '../../../src/i18n/translations/es.json' with { type: 'json' };
+import fr from '../../../src/i18n/translations/fr.json' with { type: 'json' };
+import he from '../../../src/i18n/translations/he.json' with { type: 'json' };
+import it from '../../../src/i18n/translations/it.json' with { type: 'json' };
+import nl from '../../../src/i18n/translations/nl.json' with { type: 'json' };
+import pt from '../../../src/i18n/translations/pt.json' with { type: 'json' };
+import ru from '../../../src/i18n/translations/ru.json' with { type: 'json' };
+import zh from '../../../src/i18n/translations/zh.json' with { type: 'json' };
 const supported = new Set(['af', 'ar', 'de', 'en', 'es', 'fr', 'he', 'it', 'nl', 'pt', 'ru', 'zh']);
 const translations = {
-  af: require('../../../src/i18n/translations/af.json'),
-  ar: require('../../../src/i18n/translations/ar.json'),
-  de: require('../../../src/i18n/translations/de.json'),
-  en: require('../../../src/i18n/translations/en.json'),
-  es: require('../../../src/i18n/translations/es.json'),
-  fr: require('../../../src/i18n/translations/fr.json'),
-  he: require('../../../src/i18n/translations/he.json'),
-  it: require('../../../src/i18n/translations/it.json'),
-  nl: require('../../../src/i18n/translations/nl.json'),
-  pt: require('../../../src/i18n/translations/pt.json'),
-  ru: require('../../../src/i18n/translations/ru.json'),
-  zh: require('../../../src/i18n/translations/zh.json'),
+  af,
+  ar,
+  de,
+  en,
+  es,
+  fr,
+  he,
+  it,
+  nl,
+  pt,
+  ru,
+  zh,
 };
 
 export function getRegistrationConsentTerms(language) {
