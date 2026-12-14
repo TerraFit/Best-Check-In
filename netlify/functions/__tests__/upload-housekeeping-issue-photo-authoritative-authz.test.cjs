@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '../..', '..');
 const FILE = path.join(ROOT, 'netlify/functions/upload-housekeeping-issue-photo.js');
@@ -31,8 +32,17 @@ async function loadHandler({ gate = { ok: true, principal: { business_id: 'biz-a
   });
   const module = new vm.SourceTextModule(SOURCE, {
     context,
-    identifier: FILE,
-    importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+    identifier: pathToFileURL(FILE).href,
+    importModuleDynamically: async (specifier, referencingModule) => {
+      const resolvedUrl = new URL(specifier, referencingModule.identifier).href;
+      const loaded = await import(resolvedUrl);
+      const dynamicModule = new vm.SyntheticModule(['assertSubscriptionAccess'], function() {
+        this.setExport('assertSubscriptionAccess', loaded.assertSubscriptionAccess);
+      }, { context, identifier: resolvedUrl });
+      await dynamicModule.link(() => {});
+      await dynamicModule.evaluate();
+      return dynamicModule;
+    },
   });
 
   await module.link(async (specifier) => {
