@@ -1,5 +1,5 @@
 // Temporary, read-only diagnostic for password recovery.
-// Available only on Netlify Deploy Previews; remove after troubleshooting.
+// Restricted to the PR #86 Deploy Preview; remove after troubleshooting.
 export const handler = async function (event) {
   const headers = {
     'Content-Type': 'application/json',
@@ -10,7 +10,19 @@ export const handler = async function (event) {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
 
-  if (process.env.CONTEXT !== 'deploy-preview') {
+  let previewHost = '';
+  try {
+    previewHost = new URL(process.env.DEPLOY_PRIME_URL || '').hostname;
+  } catch {
+    // The explicit Deploy Preview context check below remains available.
+  }
+
+  const isPr86Preview =
+    process.env.CONTEXT === 'deploy-preview' ||
+    previewHost === 'deploy-preview-86--fastcheckin.netlify.app' ||
+    previewHost === '6b216629a32f5ed3a4809f6b--fastcheckin.netlify.app';
+
+  if (!isPr86Preview) {
     return { statusCode: 404, headers, body: JSON.stringify({ error: 'Not Found' }) };
   }
 
