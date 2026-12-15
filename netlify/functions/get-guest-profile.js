@@ -42,7 +42,7 @@ export const handler = async function(event) {
 
     // Public lookup is allowed only for an approved, active establishment.
     const businessResponse = await fetch(
-      `${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&select=id,status,service_paused`,
+      `${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&select=id,status,service_paused,subscription_status`,
       { headers: restHeaders }
     );
     if (!businessResponse.ok) {
@@ -56,7 +56,8 @@ export const handler = async function(event) {
       !business ||
       business.id !== String(businessId) ||
       business.status !== 'approved' ||
-      business.service_paused === true
+      business.service_paused === true ||
+      business.subscription_status === 'restricted'
     ) {
       return { statusCode: 403, headers, body: JSON.stringify({ success: false, error: 'Business not available' }) };
     }

@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Camping",
   "reg_establishment_resort": "Resort",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Zelfvoorzienende accommodatie"
+  "reg_establishment_self_catering": "Zelfvoorzienende accommodatie",
+  "reg_recurring_consent_heading": "Toestemming voor terugkerende abonnementskosten",
+  "reg_recurring_consent_terms": "Ik machtig Aemara Group (FastCheckIn) om de geselecteerde abonnementskosten automatisch af te schrijven nadat mijn gratis proefperiode van 14 dagen is afgelopen. De proefperiode begint om 00:00 uur Zuid-Afrikaanse tijd op de dag nadat mijn aanvraag is goedgekeurd. Daarna worden de kosten maandelijks of jaarlijks in rekening gebracht, volgens de gekozen factureringscyclus, totdat ik opzeg.",
+  "reg_recurring_consent_fee": "De huidige abonnementskosten bedragen R{amount} per {period} en worden in ZAR afgeschreven. Tijdens de kaartvalidatie en de gratis proefperiode worden geen abonnementskosten in rekening gebracht. U kunt op elk moment vóór de volgende geplande afschrijving opzeggen via de factureringsinstellingen.",
+  "reg_recurring_consent_checkbox": "Ik heb deze voorwaarden voor terugkerende betalingen gelezen en stem er uitdrukkelijk mee in. Ik machtig FastCheckIn om mijn opgeslagen kaart dienovereenkomstig te belasten.",
+  "reg_recurring_consent_required": "Bevestig uw toestemming voor terugkerende betalingen voordat u verdergaat.",
+  "reg_recurring_period_month": "maand",
+  "reg_recurring_period_year": "jaar"
 }

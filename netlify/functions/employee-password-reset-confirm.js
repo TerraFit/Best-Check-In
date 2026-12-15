@@ -1,13 +1,15 @@
-const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
-const { phoneDigitVariants } = require('./_housekeepingServiceAuth.cjs');
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { phoneDigitVariants } = housekeepingServiceAuth;
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 function json(s, b) { return { statusCode: s, headers, body: JSON.stringify(b) }; }
 async function sb(path, options = {}) {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
   return fetch(`${url}/rest/v1/${path}`, { ...options, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
 }
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
   try {

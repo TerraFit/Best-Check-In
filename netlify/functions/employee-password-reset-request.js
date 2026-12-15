@@ -1,5 +1,7 @@
-const crypto = require('crypto');
-const { phoneDigitVariants } = require('./_housekeepingServiceAuth.cjs');
+import crypto from 'node:crypto';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { phoneDigitVariants } = housekeepingServiceAuth;
 
 const headers = {
   'Content-Type': 'application/json',
@@ -31,9 +33,16 @@ async function supabaseRequest(path, options = {}) {
 async function sendSms(to, code) {
   const apiKey = process.env.ESMS_AFRICA_API_KEY;
   const senderId = process.env.ESMS_AFRICA_SENDER_ID;
-  const endpoint = process.env.ESMS_AFRICA_API_URL || 'https://sms.esmsafrica.io/api/messages/send';
+  const endpoint = process.env.ESMS_AFRICA_API_URL;
 
-  if (!apiKey) {
+  let endpointUrl;
+  try {
+    endpointUrl = endpoint ? new URL(endpoint) : null;
+  } catch {
+    endpointUrl = null;
+  }
+
+  if (!apiKey || !senderId || !endpointUrl || endpointUrl.protocol !== 'https:') {
     const error = new Error('eSMS Africa SMS provider is not configured');
     error.code = 'ESMS_CONFIG_MISSING';
     throw error;
@@ -43,7 +52,7 @@ async function sendSms(to, code) {
     to: to.startsWith('+') ? to : `+${to}`,
     text: `FastCheckIn: your password reset code is ${code}. It expires in 10 minutes. Do not share this code.`,
   };
-  if (senderId) payload.sender_id = senderId;
+  payload.sender_id = senderId;
 
   let response;
   try {
@@ -78,7 +87,7 @@ async function sendSms(to, code) {
   console.log('eSMS Africa SMS accepted for delivery');
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return json(204, {});
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method Not Allowed' });
 

@@ -1,0 +1,69 @@
+name: Peach recurring billing validation
+
+on:
+  pull_request:
+    paths:
+      - "netlify/functions/**"
+      - "src/pages/BusinessRegistration.tsx"
+      - "src/components/Billing/**"
+      - "src/components/staff/EmployeeGuestOverview.tsx"
+      - "src/pages/EmployeeDashboard.tsx"
+      - "src/pages/BusinessDashboard.tsx"
+      - "src/i18n/translations/**"
+      - "supabase/migrations/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/peach-recurring-billing.yml"
+  push:
+    branches:
+      - fix/registration-peach-review-workflow
+
+permissions:
+  contents: read
+
+jobs:
+  peach-billing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify Netlify function ES module entrypoints
+        run: npm run test:netlify-esm
+      - name: Run phase 0 security tests
+        run: node --test netlify/functions/__tests__/phase0-security.test.cjs
+      - name: Run housekeeping upload authorization tests
+        run: node --experimental-vm-modules --test netlify/functions/__tests__/upload-housekeeping-issue-photo-authoritative-authz.test.cjs
+      - name: Run booking archive authorization tests
+        run: node --test netlify/functions/__tests__/archive-old-bookings-authoritative-authz.test.cjs
+      - name: Run PayFast authorization tests
+        run: node --test netlify/functions/__tests__/payfast-authoritative-authz.test.cjs
+      - name: Run payment gateway authorization tests
+        run: node --test netlify/functions/__tests__/payment-gateways-authoritative-authz.test.cjs
+      - name: Run Ozow notification authorization tests
+        run: node --test netlify/functions/__tests__/ozow-payment-notify-authoritative-authz.test.cjs
+      - name: Run available-room authorization tests
+        run: node --test netlify/functions/__tests__/get-available-rooms-authoritative-authz.test.cjs
+      - name: Run indemnity authorization tests
+        run: node --test netlify/functions/__tests__/create-indemnity-record-authoritative-authz.test.cjs
+      - name: Run stay-date regression tests
+        run: node --test netlify/functions/__tests__/stay-dates.test.cjs
+      - name: Run phase 1 core regression tests
+        run: node --test netlify/functions/__tests__/phase1-core.test.cjs
+      - name: Run Wave 2 booking authorization tests
+        run: node --test netlify/functions/__tests__/create-booking-wave2-authz.test.cjs
+      - name: Run Wave 2 guest-profile authorization tests
+        run: node --test netlify/functions/__tests__/save-guest-profile-authoritative-authz.test.cjs
+      - name: Validate pricing and translations
+        run: npm run test:pricing && npm run i18n:validate
+      - name: Run Peach billing safety tests
+        run: npm run test:peach-billing
+      - name: Build application
+        run: npm run build

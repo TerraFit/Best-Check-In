@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "אתר קמפינג",
   "reg_establishment_resort": "אתר נופש",
   "reg_establishment_lodge": "לודג׳",
-  "reg_establishment_self_catering": "אירוח בשירות עצמי"
+  "reg_establishment_self_catering": "אירוח בשירות עצמי",
+  "reg_recurring_consent_heading": "אישור לחיובי מנוי חוזרים",
+  "reg_recurring_consent_terms": "אני מאשר/ת ל-Aemara Group (FastCheckIn) לחייב אוטומטית את דמי המנוי שנבחרו לאחר סיום תקופת הניסיון החינמית בת 14 הימים. תקופת הניסיון מתחילה בשעה 00:00 לפי שעון דרום אפריקה ביום שלאחר אישור הבקשה שלי. לאחר מכן, החיוב יתבצע מדי חודש או מדי שנה, בהתאם למחזור החיוב שנבחר, עד שאבטל את המנוי.",
+  "reg_recurring_consent_fee": "דמי המנוי הנוכחיים הם R{amount} לכל {period}, והחיוב מתבצע ב-ZAR. לא ייגבו דמי מנוי במהלך אימות הכרטיס או תקופת הניסיון החינמית. ניתן לבטל בכל עת לפני מועד החיוב המתוכנן הבא בהגדרות החיוב.",
+  "reg_recurring_consent_checkbox": "קראתי ואני מסכים/ה במפורש לתנאי התשלום החוזר, ומאשר/ת ל-FastCheckIn לחייב בהתאם את הכרטיס השמור שלי.",
+  "reg_recurring_consent_required": "יש לאשר את ההסכמה לתשלומים חוזרים לפני שממשיכים.",
+  "reg_recurring_period_month": "חודש",
+  "reg_recurring_period_year": "שנה"
 }

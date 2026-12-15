@@ -2,6 +2,7 @@
 // Authoritative server-side authentication, authorization, and tenant binding.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import * as rbac from './_rbac.js';
 
 const { requireBusinessActor, resolveTenant, authFailure } = auth;
@@ -95,6 +96,8 @@ export const handler = async (event) => {
     const scope = resolveTenant(principal, requestedBusinessId || null);
     if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ error: scope.error }) };
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const hasStatusMutation = status !== undefined;
     const hasAssignmentMutation = assigned_staff_id !== undefined || assigned_staff_name !== undefined;

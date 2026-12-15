@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+import jwt from 'jsonwebtoken';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -44,7 +44,7 @@ function supabaseHeaders(extra = {}) {
   };
 }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return response(204, {});
   if (!['GET', 'PUT'].includes(event.httpMethod)) return response(405, { success: false, error: 'Method Not Allowed' });
 
@@ -66,6 +66,9 @@ exports.handler = async (event) => {
       return response(403, { success: false, error: 'Forbidden' });
     }
     const businessId = requestedBusinessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+    if (subscriptionDenied) return response(subscriptionDenied.statusCode, subscriptionDenied.body);
 
     const dateFrom = q.dateFrom || q.startDate || body?.dateFrom || body?.startDate;
     const dateTo = q.dateTo || q.endDate || body?.dateTo || body?.endDate;

@@ -1,15 +1,17 @@
 // Housekeeping service targets, including optional room-type overrides.
 // Auth required. business_id is bound from JWT; client cannot override tenant scope.
 
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const ALLOWED = new Set(['refresh', 'full_service', 'deep_cleaning', 'mattress_flip_air', 'checkout_inspection']);
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
@@ -32,6 +34,10 @@ exports.handler = async (event) => {
       const scope = resolveBusinessId(gate.principal, event.queryStringParameters?.businessId || null);
       if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ success: false, error: scope.error }) };
       const businessId = scope.businessId;
+      const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+      const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+      if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
       const res = await fetch(`${supabaseUrl}/rest/v1/housekeeping_service_targets?business_id=eq.${encodeURIComponent(businessId)}&active=eq.true&select=*&order=service_type.asc,room_type.asc.nullsfirst`, { headers: read });
       if (!res.ok) {
         const text = await res.text();
@@ -46,6 +52,9 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ success: false, error: scope.error }) };
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const { service_type, room_type = null, target_minutes, active = true } = body;
     if (!ALLOWED.has(service_type) || !Number(target_minutes)) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'valid service_type and target_minutes are required' }) };
     const normalizedRoomType = typeof room_type === 'string' && room_type.trim() ? room_type.trim() : null;

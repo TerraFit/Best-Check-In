@@ -4,6 +4,7 @@
  */
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import { buildAnalyticsSummary, fetchBusiness, resolveBusinessPlan } from './lib/analytics/pipeline.js';
 import { buildRoomPerformance } from './lib/analytics/roomPerformance.js';
 import { assertSnapshotAllowed } from './lib/analytics/packageGates.js';
@@ -41,6 +42,8 @@ export const handler = async (event) => {
     const tenant = resolveTenant(actor.principal, q.businessId);
     if (!tenant.ok) return authFailure(tenant, headersJson);
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers: headersJson, body: JSON.stringify(subscriptionDenied.body) };
     const business = await fetchBusiness(businessId);
     if (!business) return { statusCode: 404, headers: headersJson, body: JSON.stringify({ success: false, error: 'Business not found' }) };
     const plan = resolveBusinessPlan(business);

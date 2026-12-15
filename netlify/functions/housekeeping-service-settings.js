@@ -1,15 +1,17 @@
 // Housekeeping service timer configuration.
 // Auth required. business_id is bound from JWT; client cannot override tenant scope.
 
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const SETTINGS_SELECT = 'id,business_id,warning_minutes,final_countdown_seconds,voice_enabled,sound_enabled,allow_pause,created_at,updated_at';
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
@@ -33,6 +35,10 @@ exports.handler = async (event) => {
       const scope = resolveBusinessId(gate.principal, event.queryStringParameters?.businessId || null);
       if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
       const businessId = scope.businessId;
+      const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+      const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+      if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
       const res = await fetch(`${supabaseUrl}/rest/v1/housekeeping_service_settings?business_id=eq.${encodeURIComponent(businessId)}&select=${SETTINGS_SELECT}&limit=1`, { headers: read });
       if (!res.ok) {
         const text = await res.text();
@@ -49,6 +55,9 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const allowed = ['warning_minutes', 'final_countdown_seconds', 'voice_enabled', 'sound_enabled', 'allow_pause'];
     const payload = { business_id: businessId, updated_at: new Date().toISOString() };
     for (const keyName of allowed) if (body[keyName] !== undefined) payload[keyName] = body[keyName];

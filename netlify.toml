@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 [functions]
   directory = "netlify/functions"
@@ -36,9 +36,6 @@
     "stripe",
     "xlsx"
   ]
-
-[functions."check-payment-status"]
-  schedule = "0 8 * * *"
 
 [functions."archive-old-bookings"]
   schedule = "0 2 * * *"
@@ -85,11 +82,12 @@
     Cache-Control = "public, max-age=86400"
 
 [context.production.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
   NPM_VERSION = "10"
 
 [context.deploy-preview.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
+  AWS_LAMBDA_JS_RUNTIME = "nodejs22.x"
 
 [context.branch-deploy.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"

@@ -1,5 +1,6 @@
 // Resolve guest details from a tenant-bound room/booking lookup.
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
 const headers = {
@@ -23,6 +24,8 @@ export const handler = async (event) => {
     const q = event.queryStringParameters || {};
     const tenant = resolveTenant(actor.principal, q.businessId);
     if (!tenant.ok) return authFailure(tenant, headers);
+    const subscriptionDenied = await assertSubscriptionAccess(tenant.businessId, 'guest_details');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     if (!q.roomId && !q.roomNumber) return { statusCode: 400, headers, body: JSON.stringify({ error: 'businessId and roomId or roomNumber required' }) };
 
     const supabaseUrl = process.env.SUPABASE_URL;

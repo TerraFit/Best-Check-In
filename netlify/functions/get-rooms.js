@@ -4,6 +4,7 @@
 
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const {
   requireBusinessActor,
@@ -127,6 +128,8 @@ export const handler = async (event) => {
     if (!tenant.ok) return authFailure(tenant, headers);
 
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'rooms');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;

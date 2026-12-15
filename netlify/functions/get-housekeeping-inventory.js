@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, resolveTenant } = auth;
 
@@ -12,6 +13,8 @@ export const handler = async (event) => {
   if (!gate.ok) return response(gate.status || 401, headers, { success: false, error: gate.error });
   const scope = resolveTenant(gate.principal, event.queryStringParameters?.businessId || null);
   if (!scope.ok) return response(scope.status, headers, { success: false, error: scope.error });
+  const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+  if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
   const url = process.env.SUPABASE_URL; const key = process.env.SUPABASE_SERVICE_KEY;
   if (!url || !key) return response(500, headers, { success: false, error: 'Server configuration error' });
   try {

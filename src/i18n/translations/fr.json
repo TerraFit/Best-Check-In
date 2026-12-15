@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Camping",
   "reg_establishment_resort": "Complexe hôtelier",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Hébergement indépendant"
+  "reg_establishment_self_catering": "Hébergement indépendant",
+  "reg_recurring_consent_heading": "Autorisation de paiement récurrent de l’abonnement",
+  "reg_recurring_consent_terms": "J’autorise Aemara Group (FastCheckIn) à débiter automatiquement les frais d’abonnement sélectionnés à la fin de mon essai gratuit de 14 jours. L’essai commence à 00 h 00, heure d’Afrique du Sud, le lendemain de l’approbation de ma demande. Ensuite, les frais seront débités chaque mois ou chaque année, selon le cycle de facturation choisi, jusqu’à ce que je résilie l’abonnement.",
+  "reg_recurring_consent_fee": "Les frais actuels de l’abonnement sont de R{amount} par {period}, facturés en ZAR. Aucun frais d’abonnement n’est prélevé pendant la validation de la carte ou l’essai gratuit. Vous pouvez résilier à tout moment avant le prochain prélèvement prévu dans les paramètres de facturation.",
+  "reg_recurring_consent_checkbox": "J’ai lu et j’accepte expressément ces conditions de paiement récurrent et j’autorise FastCheckIn à débiter ma carte enregistrée en conséquence.",
+  "reg_recurring_consent_required": "Veuillez confirmer votre autorisation de paiement récurrent avant de continuer.",
+  "reg_recurring_period_month": "mois",
+  "reg_recurring_period_year": "an"
 }

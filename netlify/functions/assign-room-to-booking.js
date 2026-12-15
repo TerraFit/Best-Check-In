@@ -1,5 +1,6 @@
 // netlify/functions/assign-room-to-booking.js
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -31,6 +32,8 @@ export const handler = async (event) => {
 
     const tenant = resolveTenant(authentication.principal, businessId);
     if (!tenant.ok) return authFailure(tenant, headers);
+    const subscriptionDenied = await assertSubscriptionAccess(tenant.businessId, 'room_allocation');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;

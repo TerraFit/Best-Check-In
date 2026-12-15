@@ -3,6 +3,7 @@
 // Filters (status, province, city, country, search) applied at DB level BEFORE pagination.
 
 import auth from './_auth.cjs';
+import { supabaseFetch } from './lib/supabase-rest.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -76,8 +77,20 @@ export const handler = async (event) => {
   const scope = resolveTenant(actor.principal, q.businessId || null);
   if (!scope.ok) return authFailure(scope, headers);
   const targetBusinessId = scope.businessId;
+  const overviewOnly = q.view === 'overview';
 
   try {
+    const businessRows = await supabaseFetch(`businesses?id=eq.${encodeURIComponent(targetBusinessId)}&select=id,subscription_status&limit=1`);
+    const subscriptionStatus = String(businessRows?.[0]?.subscription_status || 'active').toLowerCase();
+    const restrictedMode = ['checkin_only', 'past_due', 'restricted'].includes(subscriptionStatus);
+    if (restrictedMode && !overviewOnly) {
+      return createResponse(403, {
+        success: false,
+        error: 'Bookings and guest details are unavailable during the restricted-access period.',
+        code: 'SUBSCRIPTION_RESTRICTED',
+        subscriptionStatus
+      });
+    }
     const {
       startDate,
       endDate,
@@ -90,6 +103,14 @@ export const handler = async (event) => {
       search,
       includeFacets
     } = q;
+
+    if (restrictedMode && (startDate || endDate || status || province || city || country || search)) {
+      return createResponse(403, {
+        success: false,
+        error: 'Only the unfiltered dashboard overview is available during the restricted-access period.',
+        code: 'SUBSCRIPTION_RESTRICTED'
+      });
+    }
 
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
@@ -112,15 +133,23 @@ export const handler = async (event) => {
     };
 
     const filterQuery = buildFilterQuery(filterParams);
-    const selectFields = [
-      'id', 'business_id', 'guest_name', 'guest_first_name', 'guest_last_name',
-      'guest_email', 'guest_phone', 'guest_id_number',
-      'check_in_date', 'check_out_date', 'nights', 'adults', 'children', 'total_amount',
-      'status', 'guest_province', 'guest_city', 'guest_country',
-      'booking_source', 'referral_source', 'marketing_consent',
-      'arriving_from', 'next_destination', 'created_at', 'updated_at',
-      'room_id', 'room_number', 'room_name'
-    ].join(',');
+    const selectFields = (restrictedMode
+      ? [
+          'id', 'business_id', 'guest_name', 'guest_first_name', 'guest_last_name',
+          'check_in_date', 'check_out_date', 'nights', 'adults', 'children',
+          'status', 'guest_province', 'guest_city', 'guest_country',
+          'booking_source', 'arriving_from', 'next_destination', 'created_at',
+          'room_id', 'room_number', 'room_name'
+        ]
+      : [
+          'id', 'business_id', 'guest_name', 'guest_first_name', 'guest_last_name',
+          'guest_email', 'guest_phone', 'guest_id_number',
+          'check_in_date', 'check_out_date', 'nights', 'adults', 'children', 'total_amount',
+          'status', 'guest_province', 'guest_city', 'guest_country',
+          'booking_source', 'referral_source', 'marketing_consent',
+          'arriving_from', 'next_destination', 'created_at', 'updated_at',
+          'room_id', 'room_number', 'room_name'
+        ]).join(',');
 
     const dataUrl =
       `${supabaseUrl}/rest/v1/${BOOKINGS_TABLE}?${filterQuery}` +
@@ -167,8 +196,9 @@ export const handler = async (event) => {
       try {
         const bookingIds = bookings.map((booking) => booking.id).filter(Boolean);
         const encodedIds = bookingIds.map((id) => encodeParam(id)).join(',');
+        const restrictionSelect = restrictedMode ? 'booking_id' : '*';
         const restrictionsResponse = await fetch(
-          `${supabaseUrl}/rest/v1/booking_food_restrictions?booking_id=in.(${encodedIds})&select=*`,
+          `${supabaseUrl}/rest/v1/booking_food_restrictions?booking_id=in.(${encodedIds})&select=${restrictionSelect}`,
           { headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` } }
         );
 
@@ -179,10 +209,18 @@ export const handler = async (event) => {
             if (bookingIds.includes(r.booking_id)) restrictionsMap[r.booking_id] = r;
           });
           bookings.forEach((booking) => {
-            booking.food_restrictions = restrictionsMap[booking.id] || null;
+            if (restrictedMode) {
+              booking.has_food_restrictions = Boolean(restrictionsMap[booking.id]);
+              booking.food_restrictions = null;
+            } else {
+              booking.food_restrictions = restrictionsMap[booking.id] || null;
+            }
           });
         } else {
-          bookings.forEach((booking) => { booking.food_restrictions = null; });
+          bookings.forEach((booking) => {
+            booking.food_restrictions = null;
+            if (restrictedMode) booking.has_food_restrictions = false;
+          });
         }
       } catch (err) {
         bookings.forEach((booking) => { booking.food_restrictions = null; });
@@ -234,6 +272,9 @@ export const handler = async (event) => {
 
     const body = {
       success: true,
+      subscriptionStatus,
+      restrictedMode,
+      overviewOnly,
       bookings,
       total_count: totalBookings,
       page: pageNum,

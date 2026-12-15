@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const createResponse = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'GET, OPTIONS' }, body: JSON.stringify(body) });
 const cache = new Map();
@@ -23,6 +24,8 @@ export const handler = async (event) => {
     const tenant = resolveTenant(actor.principal, q.businessId);
     if (!tenant.ok) return authFailure(tenant);
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+    if (subscriptionDenied) return createResponse(subscriptionDenied.statusCode, subscriptionDenied.body);
 
     const level = (q.level || 'world').toLowerCase();
     const dateFrom = q.dateFrom || q.startDate || null;

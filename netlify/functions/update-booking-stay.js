@@ -5,6 +5,7 @@
 // correcting a checkout date also corrects the stored night count.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import stayDates from './lib/stayDates.cjs';
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 const { calculateCheckOutDate, normalizeNights, parseIsoDate } = stayDates;
@@ -50,6 +51,9 @@ export const handler = async (event) => {
     const tenant = resolveTenant(authResult.principal, business_id);
     if (!tenant.ok) return authFailure(tenant, headers);
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'booking_management');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
 
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
