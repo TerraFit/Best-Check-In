@@ -10,7 +10,7 @@ export const handler = async function (event) {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
   }
 
-  const rawUrl = String(process.env.SUPABASE_URL || '').replace(/\\/$/, '');
+  const rawUrl = String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
   const key = process.env.SUPABASE_SERVICE_KEY;
 
   let projectRef = 'unavailable';
