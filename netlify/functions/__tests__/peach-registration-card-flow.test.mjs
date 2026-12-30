@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
-const { handler } = await import('../peach-confirm-registration-card.js');
-const { handler: intentHandler } = await import('../peach-registration-card-intent.mjs');
+const { handler, default: confirmNetlifyHandler } = await import('../peach-confirm-registration-card.js');
+const { handler: intentHandler, default: intentNetlifyHandler } = await import('../peach-registration-card-intent.mjs');
 
 const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY'];
 const withEnv = async (run) => {
@@ -293,5 +293,67 @@ test('confirmation endpoint refuses the Production Peach endpoint outside Produc
     const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 500);
     assert.equal(calledPeach, false);
+  });
+});
+
+
+test('deployed confirmation entry point receives the modern Netlify deploy context', async () => {
+  await withEnv(async () => {
+    global.fetch = async (url) => {
+      if (String(url).includes('/registration_application_tokens?')) return { ok: true, json: async () => [{ business_id: 'business-1' }] };
+      if (String(url).includes('/businesses?')) return { ok: true, json: async () => [{
+        id: 'business-1', trading_name: 'Test Lodge', email: 'test@example.com',
+        status: 'pending', registration_payment_status: 'intent_created',
+        registration_payment_intent_id: null
+      }] };
+      throw new Error('Unexpected fetch: ' + url);
+    };
+    const response = await confirmNetlifyHandler(
+      new Request('https://deploy-preview-86--fastcheckin.netlify.app/.netlify/functions/peach-confirm-registration-card', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ registrationToken: token })
+      }),
+      { deploy: { context: 'deploy-preview' } }
+    );
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'no_payment_intent');
+  });
+});
+
+test('deployed intent entry point uses Sandbox with modern Netlify deploy context', async () => {
+  await withEnv(async () => {
+    let peachUrl = null;
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (target.includes('/registration_application_tokens?')) return { ok: true, json: async () => [{ business_id: 'business-1' }] };
+      if (target.includes('/rest/v1/businesses?') && options.method !== 'PATCH') return { ok: true, json: async () => [{
+        id: 'business-1', trading_name: 'Test Lodge', email: 'test@example.com', phone: null,
+        current_plan: 'starter', billing_cycle: 'monthly', total_rooms: 5, status: 'pending',
+        registration_payment_status: 'pending', registration_payment_intent_id: null,
+        auto_renew_enabled: true, recurring_consent_at: '2026-12-01T10:00:00.000Z',
+        recurring_consent_ip: '192.0.2.10', recurring_consent_user_agent: 'FastCheckIn test',
+        recurring_consent_version: '2026-12-08-v1', recurring_consent_amount_minor_units: 34900,
+        recurring_consent_currency: 'ZAR'
+      }] };
+      if (target.startsWith('https://app.sandbox-next.peachpayments.com/api/payments')) {
+        peachUrl = target;
+        return {
+          ok: true, status: 200, statusText: 'OK', headers: { get: () => null },
+          text: async () => JSON.stringify({ id: 'pay_test_modern', client_secret: 'secret_modern' })
+        };
+      }
+      if (target.includes('/rest/v1/businesses?id=eq.business-1&status=eq.pending') && options.method === 'PATCH') {
+        return { ok: true, text: async () => '' };
+      }
+      throw new Error('Unexpected fetch: ' + target);
+    };
+    const response = await intentNetlifyHandler(
+      new Request('https://deploy-preview-86--fastcheckin.netlify.app/.netlify/functions/peach-registration-card-intent', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ registrationToken: token })
+      }),
+      { deploy: { context: 'deploy-preview' } }
+    );
+    assert.equal(response.status, 200);
+    assert.ok(peachUrl?.startsWith('https://app.sandbox-next.peachpayments.com/'));
+    assert.equal((await response.json()).paymentId, 'pay_test_modern');
   });
 });
