@@ -6,14 +6,14 @@ const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
-function config() {
+function config(context) {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const key = process.env.SUPABASE_SERVICE_KEY;
   const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
   const profileId = process.env.PEACH_PROFILE_ID;
   const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
   const sdkUrl = process.env.PEACH_ORCHESTRATION_SDK_URL;
-  const deployContext = process.env.CONTEXT;
+  const deployContext = context?.deploy?.context;
   const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
   if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext)) {
     throw new Error('Peach environment does not match the trusted Netlify deploy context');
@@ -44,8 +44,8 @@ function config() {
   return { url, key, apiKey, profileId, baseUrl, sdkUrl };
 }
 
-async function loadApplication(token) {
-  const { url, key } = config();
+async function loadApplication(token, context) {
+  const { url, key } = config(context);
   const hash = hashToken(token);
   const tokenResponse = await fetch(`${url}/rest/v1/registration_application_tokens?token_hash=eq.${hash}&used_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=business_id&limit=1`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` }
@@ -62,13 +62,13 @@ async function loadApplication(token) {
   return businesses?.[0] || null;
 }
 
-export const handler = async (event) => {
+export const handler = async (event, context) => {
   if (event.httpMethod === 'OPTIONS') return reply(204, {});
   if (event.httpMethod !== 'POST') return reply(405, { error: 'Method not allowed' });
   try {
     const { registrationToken } = JSON.parse(event.body || '{}');
     if (typeof registrationToken !== 'string' || registrationToken.length < 32 || registrationToken.length > 128) return reply(400, { error: 'Valid application token is required' });
-    const business = await loadApplication(registrationToken);
+    const business = await loadApplication(registrationToken, context);
     if (!business || business.status !== 'pending') return reply(404, { error: 'Application not found or expired' });
     if (business.registration_payment_status === 'verified') return reply(409, { error: 'Card validation is already complete' });
     if (
@@ -84,7 +84,7 @@ export const handler = async (event) => {
       return reply(409, { error: 'Explicit recurring billing consent must be completed before card validation.' });
     }
 
-    const { url, key, apiKey, profileId, baseUrl, sdkUrl } = config();
+    const { url, key, apiKey, profileId, baseUrl, sdkUrl } = config(context);
     const plan = normalizePlanId(business.current_plan);
     const pricing = getPlanPricing(plan, business.billing_cycle || 'monthly', business.total_rooms);
     const acceptedAmountMinor = Number(business.recurring_consent_amount_minor_units);
