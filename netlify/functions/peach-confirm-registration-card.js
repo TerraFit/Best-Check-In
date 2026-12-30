@@ -75,7 +75,7 @@ FastCheckIn — https://fastcheckin.co.za`
   return true;
 };
 
-export const handler = async (event, context) => {
+export const handle = async (event, context) => {
   if (event.httpMethod === 'OPTIONS') return reply(204, {});
   if (event.httpMethod !== 'POST') return reply(405, { error: 'Method not allowed' });
   try {
@@ -221,7 +221,7 @@ export default async (request, context) => {
     rawUrl: request.url,
     isBase64Encoded: false
   };
-  const result = await handler(event, context);
+  const result = await handle(event, context);
   const statusCode = result.statusCode || 200;
   return new Response(statusCode === 204 || statusCode === 304 ? null : (result.body ?? null), {
     status: statusCode,
