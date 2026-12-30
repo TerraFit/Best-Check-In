@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 const { handler } = await import('../peach-confirm-registration-card.js');
 const { handler: intentHandler } = await import('../peach-registration-card-intent.mjs');
 
-const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY', 'CONTEXT'];
+const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY'];
 const withEnv = async (run) => {
   const previous = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
   process.env.SUPABASE_URL = 'https://supabase.example';
@@ -16,7 +16,6 @@ const withEnv = async (run) => {
   process.env.PEACH_PROFILE_ID = 'profile-test';
   process.env.PEACH_ORCHESTRATION_SDK_URL = ['https:', '', ['sdk', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'sandbox', 'web', '0.133.4', 'v1', 'HyperLoader.js'].join('/');
   process.env.PEACH_PUBLISHABLE_KEY = 'publishable-test-key';
-  process.env.CONTEXT = 'deploy-preview';
   delete process.env.RESEND_API_KEY;
   const originalFetch = global.fetch;
   try { await run(); } finally {
@@ -30,6 +29,7 @@ const withEnv = async (run) => {
 const token = 'registration-token-for-peach-flow-test-000000000000';
 const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 const event = () => ({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) });
+const netlifyContext = () => ({ deploy: { context: 'deploy-preview' } });
 
 test('no saved payment intent is reported explicitly so the client can create the first intent', async () => {
   await withEnv(async () => {
@@ -51,7 +51,7 @@ test('no saved payment intent is reported explicitly so the client can create th
       }
       throw new Error(`Unexpected fetch: ${url}`);
     };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 409);
     assert.equal(JSON.parse(result.body).code, 'no_payment_intent');
   });
@@ -96,7 +96,7 @@ test('Peach return is force-synchronised and a succeeded mandate is recorded', a
       }
       throw new Error(`Unexpected fetch: ${target}`);
     };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 200);
     assert.equal(JSON.parse(result.body).verified, true);
     assert.equal(JSON.parse(result.body).businessName, 'Test Lodge');
@@ -158,7 +158,7 @@ test('intent endpoint replaces a terminal failed Peach payment with a fresh inte
       }
       throw new Error(`Unexpected fetch: ${target}`);
     };
-    const result = await intentHandler(event());
+    const result = await intentHandler(event(), netlifyContext());
     const body = JSON.parse(result.body);
     assert.equal(result.statusCode, 200);
     assert.equal(body.paymentId, 'pay_test_fresh');
@@ -195,7 +195,7 @@ test('failed Peach intent is reported as retryable so the client can request a f
       }
       throw new Error(`Unexpected fetch: ${target}`);
     };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     const body = JSON.parse(result.body);
     assert.equal(result.statusCode, 202);
     assert.equal(body.verified, false);
@@ -226,7 +226,7 @@ test('processing intent remains pending and is not marked verified', async () =>
       if (target.includes('/rest/v1/businesses?id=eq.business-1')) patched = true;
       throw new Error(`Unexpected fetch: ${target}`);
     };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 202);
     assert.equal(JSON.parse(result.body).verified, false);
     assert.equal(JSON.parse(result.body).peachStatus, 'processing');
@@ -261,7 +261,7 @@ test('requires customer action returns only a validated Peach redirect URL', asy
       }
       throw new Error(`Unexpected fetch: ${target}`);
     };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 202);
     assert.equal(JSON.parse(result.body).redirectUrl, ['https:', '', ['app', 'sandbox-next', 'peachpayments', 'com'].join('.'), 'api', 'payments', 'redirect', 'pay_test_123'].join('/'));
   });
@@ -271,7 +271,7 @@ test('registration intent refuses the Production Peach endpoint outside Producti
   await withEnv(async () => {
     process.env.PEACH_ORCHESTRATION_BASE_URL = 'https://app.next.peachpayments.com';
     process.env.PEACH_ORCHESTRATION_SDK_URL = 'https://sdk.next.peachpayments.com/prod/web/0.133.4/v1/HyperLoader.js';
-    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) });
+    const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) }, netlifyContext());
     assert.equal(result.statusCode, 500);
     assert.match(JSON.parse(result.body).error, /Could not start card validation/);
   });
@@ -279,7 +279,6 @@ test('registration intent refuses the Production Peach endpoint outside Producti
 
 test('registration intent fails closed when Netlify deploy context is unavailable', async () => {
   await withEnv(async () => {
-    delete process.env.CONTEXT;
     const result = await intentHandler({ httpMethod: 'POST', body: JSON.stringify({ registrationToken: token }) });
     assert.equal(result.statusCode, 500);
     assert.match(JSON.parse(result.body).error, /Could not start card validation/);
@@ -291,7 +290,7 @@ test('confirmation endpoint refuses the Production Peach endpoint outside Produc
     process.env.PEACH_ORCHESTRATION_BASE_URL = 'https://app.next.peachpayments.com';
     let calledPeach = false;
     global.fetch = async () => { calledPeach = true; throw new Error('Peach must not be called'); };
-    const result = await handler(event());
+    const result = await handler(event(), netlifyContext());
     assert.equal(result.statusCode, 500);
     assert.equal(calledPeach, false);
   });
