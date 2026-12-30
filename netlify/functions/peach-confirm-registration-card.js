@@ -75,7 +75,7 @@ FastCheckIn — https://fastcheckin.co.za`
   return true;
 };
 
-export const handler = async (event) => {
+export const handler = async (event, context) => {
   if (event.httpMethod === 'OPTIONS') return reply(204, {});
   if (event.httpMethod !== 'POST') return reply(405, { error: 'Method not allowed' });
   try {
@@ -88,7 +88,7 @@ export const handler = async (event) => {
     const serviceKey = process.env.SUPABASE_SERVICE_KEY;
     const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
     const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
-    const deployContext = process.env.CONTEXT;
+    const deployContext = context?.deploy?.context;
     const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
     if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext)) {
       return reply(503, { error: 'Peach environment does not match the trusted Netlify deploy context' });
