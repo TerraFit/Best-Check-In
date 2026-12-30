@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
-const { handler, default: confirmNetlifyHandler } = await import('../peach-confirm-registration-card.js');
-const { handler: intentHandler, default: intentNetlifyHandler } = await import('../peach-registration-card-intent.mjs');
+const { handle: handler, default: confirmNetlifyHandler } = await import('../peach-confirm-registration-card.js');
+const { handle: intentHandler, default: intentNetlifyHandler } = await import('../peach-registration-card-intent.mjs');
 
 const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY'];
 const withEnv = async (run) => {
