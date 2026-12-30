@@ -247,3 +247,27 @@ export const handler = async (event, context) => {
     return reply(500, { error: 'Could not start card validation' });
   }
 };
+
+/**
+ * Netlify's modern handler receives the trusted Netlify Context as its second
+ * argument. Keep the named Lambda-style handler for focused unit tests, but
+ * expose this adapter as the deployed entry point so context.deploy.context
+ * is the real deploy context (not an AWS Lambda context object).
+ */
+export default async (request, context) => {
+  const requestUrl = new URL(request.url);
+  const event = {
+    httpMethod: request.method,
+    headers: { ...Object.fromEntries(request.headers.entries()), host: requestUrl.host },
+    body: ['GET', 'HEAD'].includes(request.method) ? null : await request.text(),
+    queryStringParameters: Object.fromEntries(requestUrl.searchParams.entries()),
+    rawUrl: request.url,
+    isBase64Encoded: false
+  };
+  const result = await handler(event, context);
+  const statusCode = result.statusCode || 200;
+  return new Response(statusCode === 204 || statusCode === 304 ? null : (result.body ?? null), {
+    status: statusCode,
+    headers: result.headers
+  });
+};
