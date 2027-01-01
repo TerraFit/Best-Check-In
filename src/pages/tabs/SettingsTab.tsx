@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SettingsView, SettingsEditForm } from '../../components/dashboard';
 import ChangeRequestModal from '../../components/ChangeRequestModal';
 import { useTranslation } from '../../i18n';
+import { getAuthHeader } from '../../utils/auth';
 import HousekeepingInventorySettings from '../../components/housekeeping/HousekeepingInventorySettings';
 
 interface SettingsTabProps {
@@ -34,6 +35,8 @@ interface SettingsTabProps {
 
 export function SettingsTab(props: SettingsTabProps) {
   const { t } = useTranslation();
+  const [downloadingPoster, setDownloadingPoster] = useState(false);
+  const [posterError, setPosterError] = useState('');
   const [changeRequestField, setChangeRequestField] = useState<{
     field: string;
     currentValue: string;
@@ -73,6 +76,54 @@ export function SettingsTab(props: SettingsTabProps) {
           saving={props.savingProfile}
         />
       )}
+
+      {/* Guest Check-in Poster */}
+      <div className="mt-8 pt-6 border-t border-gray-200">
+        <h4 className="text-md font-semibold text-gray-900 mb-2">Guest check-in poster</h4>
+        <p className="text-sm text-gray-600 mb-4">
+          Download the same personalised A4 QR poster included with your application confirmation email.
+        </p>
+        {props.business?.status === 'approved' && props.business?.service_paused !== true ? (
+          <button
+            type="button"
+            disabled={downloadingPoster}
+            onClick={async () => {
+              setDownloadingPoster(true);
+              setPosterError('');
+              try {
+                const response = await fetch(`/.netlify/functions/download-business-qr-poster?businessId=${encodeURIComponent(props.businessId)}`, {
+                  method: 'GET',
+                  headers: getAuthHeader()
+                });
+                if (!response.ok) {
+                  let message = 'Could not download the guest check-in poster.';
+                  try { const data = await response.json(); if (data?.error) message = data.error; } catch { /* retain generic message */ }
+                  throw new Error(message);
+                }
+                const pdf = await response.blob();
+                const objectUrl = URL.createObjectURL(pdf);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = `${String(props.business?.trading_name || 'FastCheckIn').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(objectUrl);
+              } catch (error: any) {
+                setPosterError(error?.message || 'Could not download the guest check-in poster.');
+              } finally {
+                setDownloadingPoster(false);
+              }
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-medium transition-colors"
+          >
+            {downloadingPoster ? 'Preparing poster…' : 'Download A4 QR poster'}
+          </button>
+        ) : (
+          <p className="text-sm text-gray-500">The poster will be available once your business account is approved and active.</p>
+        )}
+        {posterError && <p role="alert" className="mt-2 text-sm text-red-600">{posterError}</p>}
+      </div>
 
       {/* Newsletter Settings Section */}
       <div className="mt-8 pt-6 border-t border-gray-200">
