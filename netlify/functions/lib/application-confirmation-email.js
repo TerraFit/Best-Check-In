@@ -33,7 +33,7 @@ export function buildApplicationConfirmationEmail({
     <tr><td align="center">
       <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#fff;border-radius:16px;overflow:hidden">
         <tr><td style="padding:22px 30px;background:#fff;text-align:left">
-          <img src="https://fastcheckin.co.za/fastcheckin-logo.png" width="190" alt="FastCheckIn" style="display:block;width:190px;max-width:100%;height:auto;border:0">
+          <img src="cid:${logoCid}" width="190" alt="FastCheckIn" style="display:block;width:190px;max-width:100%;height:auto;border:0">
         </td></tr>
         <tr><td>
           <img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=82" width="600" alt="A welcoming hotel resort with a swimming pool" style="display:block;width:100%;max-width:600px;height:auto;border:0">
@@ -73,7 +73,7 @@ export function buildApplicationConfirmationEmail({
             </td></tr>
           </table>
           <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#687782">This secure setup link expires in 7 days and can only be used once. If it expires, contact FastCheckIn support.</p>
-          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Attached is your print-ready A4 guest check-in poster, personalised with your business name and QR code. You can print it now and display it once your application is approved. The QR code will become active after approval.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Your personalised guest check-in poster is attached.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
           <p style="margin:0;color:#172b3a;font-size:14px;font-weight:bold">FastCheckIn</p>
           <p style="margin:4px 0 0;font-size:13px"><a href="https://fastcheckin.co.za" style="color:#c66a20;text-decoration:none">fastcheckin.co.za</a></p>
         </td></tr>
