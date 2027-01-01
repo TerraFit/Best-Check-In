@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 import { buildApplicationConfirmationEmail } from './lib/application-confirmation-email.js';
-import { buildApplicationQrPoster } from './lib/application-qr-poster.js';
+import { buildApplicationQrPoster, fetchFastCheckInLogo } from './lib/application-qr-poster.js';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
@@ -68,7 +68,7 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
 
     const appBaseUrl = getAppBaseUrl(event);
     const checkInUrl = `${appBaseUrl}/checkin/${business.id}`;
-    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl });
+    const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);\n    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl, logoBytes });
     const posterFilename = `${businessName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
 
     const email = buildApplicationConfirmationEmail({
