@@ -75,18 +75,18 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
     commands.push(pdfText('FastCheckIn', 210, 795, 30, 'F2', '1 1 1'));
   }
   commands.push(pdfText('HOSPITALITY, CONNECTED.', 190, 738, 13, 'F2', ORANGE));
-  commands.push(pdfText('WELCOME TO', 240, 685, 11, 'F2', '0.40 0.45 0.49'));
+  commands.push(pdfText('WELCOME TO', 240, 718, 11, 'F2', '0.40 0.45 0.49'));
   const name = escapePdfText(businessName || 'Your property');
   const nameSize = name.length > 34 ? 20 : name.length > 24 ? 24 : 29;
-  commands.push(pdfText(name, Math.max(45, (PAGE_W - name.length * nameSize * 0.52) / 2), 642, nameSize, 'F2'));
-  commands.push(pdfText('SCAN TO CHECK IN', 205, 590, 15, 'F2', NAVY));
+  commands.push(pdfText(name, Math.max(45, (PAGE_W - name.length * nameSize * 0.52) / 2), 680, nameSize, 'F2'));
+  commands.push(pdfText('SCAN TO CHECK IN', 205, 630, 15, 'F2', NAVY));
 
   const quiet = 4;
   const count = qrMatrix.size + quiet * 2;
-  const moduleSize = 6.0;
+  const moduleSize = 5.2;
   const qrSize = count * moduleSize;
   const startX = (PAGE_W - qrSize) / 2;
-  const startY = 290;
+  const startY = 280;
   commands.push('0.97 0.98 0.98 rg');
   commands.push(`${(startX - 15).toFixed(2)} ${(startY - 15).toFixed(2)} ${(qrSize + 30).toFixed(2)} ${(qrSize + 30).toFixed(2)} re f`);
   commands.push('0 0 0 rg');
@@ -99,11 +99,11 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
       }
     }
   }
-  commands.push(pdfText('www.fastcheckin.co.za', 185, 250, 18, 'F2', ORANGE));
-  commands.push(pdfText('Your digital guest check-in starts here.', 171, 220, 11, 'F1', '0.35 0.40 0.44'));
-  commands.push('0.88 0.90 0.91 RG 0.8 w 70 190 m 525 190 l S');
-  commands.push(pdfText('This QR code becomes active once your FastCheckIn application is approved.', 93, 160, 9, 'F1', '0.35 0.40 0.44'));
-  commands.push(pdfText('Please display this poster at your reception or guest check-in point.', 115, 142, 9, 'F1', '0.35 0.40 0.44'));
+  commands.push(pdfText('www.fastcheckin.co.za', 185, 235, 18, 'F2', ORANGE));
+  commands.push(pdfText('Your digital guest check-in starts here.', 171, 205, 11, 'F1', '0.35 0.40 0.44'));
+  commands.push('0.88 0.90 0.91 RG 0.8 w 70 175 m 525 175 l S');
+  commands.push(pdfText('This QR code becomes active once your FastCheckIn application is approved.', 93, 145, 9, 'F1', '0.35 0.40 0.44'));
+  commands.push(pdfText('Please display this poster at your reception or guest check-in point.', 115, 127, 9, 'F1', '0.35 0.40 0.44'));
   commands.push(pdfText('FastCheckIn  |  Hospitality, connected.', 190, 75, 9, 'F2', NAVY));
   const content = Buffer.from(commands.join('\n'), 'latin1');
 
