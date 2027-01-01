@@ -91,26 +91,23 @@ export function SettingsTab(props: SettingsTabProps) {
               setDownloadingPoster(true);
               setPosterError('');
               try {
+                const posterWindow = window.open('about:blank', '_blank');
+                if (!posterWindow) throw new Error('Please allow pop-ups to open your A4 poster.');
+                posterWindow.opener = null;
                 const response = await fetch(`/.netlify/functions/download-business-qr-poster?businessId=${encodeURIComponent(props.businessId)}`, {
                   method: 'GET',
                   headers: getAuthHeader()
                 });
                 if (!response.ok) {
+                  posterWindow.close();
                   let message = 'Could not download the guest check-in poster.';
                   try { const data = await response.json(); if (data?.error) message = data.error; } catch { /* retain generic message */ }
                   throw new Error(message);
                 }
                 const html = await response.text();
-                const posterPage = new Blob([html], { type: 'text/html;charset=utf-8' });
-                const objectUrl = URL.createObjectURL(posterPage);
-                const link = document.createElement('a');
-                link.href = objectUrl;
-                link.target = '_blank';
-                link.rel = 'noopener';
-                document.body.appendChild(link);
-                link.click();
-                link.remove();
-                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+                posterWindow.document.open();
+                posterWindow.document.write(html);
+                posterWindow.document.close();
               } catch (error: any) {
                 setPosterError(error?.message || 'Could not download the guest check-in poster.');
               } finally {
