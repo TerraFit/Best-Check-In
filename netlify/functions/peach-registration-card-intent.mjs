@@ -13,6 +13,11 @@ function config(context) {
   const profileId = process.env.PEACH_PROFILE_ID;
   const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
   const sdkUrl = process.env.PEACH_ORCHESTRATION_SDK_URL;
+  console.log('[peach-registration-card-intent] deploy-context diagnostic', {
+    contextReceived: Boolean(context),
+    deploy: context?.deploy?.context ?? null,
+    deployId: context?.deploy?.id ?? null
+  });
   const deployContext = context?.deploy?.context;
   const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
   if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext)) {
