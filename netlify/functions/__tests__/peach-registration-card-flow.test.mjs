@@ -393,9 +393,10 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
       const target = String(url);
       if (target.endsWith('/rpc/claim_business_registration_confirmation_email')) {
         claimCount += 1;
+        const acquired = claimCount === 1;
         const payload = JSON.parse(options.body);
         assert.equal(payload.p_business_id, 'business-1');
-        return { ok: true, json: async () => claimCount === 1 };
+        return { ok: true, json: async () => acquired };
       }
       if (target.endsWith('/rpc/issue_business_account_setup_token')) {
         return { ok: true, json: async () => null };
