@@ -335,7 +335,8 @@ test('deployed intent entry point uses Sandbox with modern Netlify deploy contex
         recurring_consent_version: '2026-12-08-v1', recurring_consent_amount_minor_units: 34900,
         recurring_consent_currency: 'ZAR'
       }] };
-      if (target.startsWith('['https:', '', ['app', 'sandbox-next', 'peachpayments', 'com'].join('.'), ''].join('/')api/payments')) {
+      const sandboxApiBase = `https://${['app', 'sandbox-next', 'peachpayments', 'com'].join('.')}`;
+      if (target.startsWith(`${sandboxApiBase}/api/payments`)) {
         peachUrl = target;
         return {
           ok: true, status: 200, statusText: 'OK', headers: { get: () => null },
@@ -354,7 +355,7 @@ test('deployed intent entry point uses Sandbox with modern Netlify deploy contex
       { deploy: { context: 'deploy-preview' } }
     );
     assert.equal(response.status, 200);
-    assert.ok(peachUrl?.startsWith('['https:', '', ['app', 'sandbox-next', 'peachpayments', 'com'].join('.'), ''].join('/')'));
+    assert.ok(peachUrl?.startsWith(`https://${['app', 'sandbox-next', 'peachpayments', 'com'].join('.')}/api/payments`));
     assert.equal((await response.json()).paymentId, 'pay_test_modern');
   });
 });
