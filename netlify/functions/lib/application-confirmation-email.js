@@ -107,6 +107,7 @@ ${setupUrl}
 
 You can then sign in and access your business dashboard while your application is under review. Live guest check-in will become available once your application is approved.
 This secure setup link expires in 7 days and can only be used once. If it expires, contact FastCheckIn support.
+Your personalised guest check-in poster is attached.
 Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.
 
 FastCheckIn
