@@ -33,6 +33,9 @@ The following migrations are not present in the inspected Staging migration hist
    - Creates append-only `registration_consent_records`.
    - Adds the transactional `issue_business_account_setup_token` RPC, which invalidates prior unused tokens and inserts the replacement under a per-business row lock.
    - Adds `approve_business_if_review_clear` and a review-request insert trigger. Both approval and new review requests serialize on the business row, preventing approval from racing a newly opened information request.
+4. `20270101120000_registration_confirmation_email_idempotency.sql`
+   - Adds an atomic claim for the single post-validation application-confirmation email, preventing concurrent Peach return/poll requests from sending duplicates.
+   - The claim is released for confirmed pre-send/provider rejection failures. Ambiguous network outcomes remain locked for manual reconciliation rather than risking a duplicate send.
 
 ## Safe rollout sequence
 
@@ -42,7 +45,8 @@ The following migrations are not present in the inspected Staging migration hist
 4. Apply and verify `20261124120000_applicant_dashboard_access.sql`.
 5. Apply and verify `20261208133152_recurring_billing_consent_cancellation_idempotency.sql`.
 6. Apply and verify `20261211120000_registration_consent_and_setup_token_rotation.sql`.
-7. Run the registration, password setup, approval, Peach sandbox, recurring webhook, retry, cancellation, and trial lifecycle tests against Staging. Do not use Production Peach credentials for this validation.
+7. Apply and verify `20270101120000_registration_confirmation_email_idempotency.sql`.
+8. Run the registration, password setup, approval, Peach sandbox, recurring webhook, retry, cancellation, and trial lifecycle tests against Staging. Do not use Production Peach credentials for this validation.
 
 Do not apply these migrations to Production until Staging verification is complete and Production rollout is separately approved.
 
@@ -57,4 +61,5 @@ The initial recovery policy is **30 days**, aligned with PR #84. PR #86 code, te
 - Enterprise quotation requests are recorded with `pricing_status = 'quotation_required'` and no amount. Automatic recurring billing remains disabled until a fixed quote is accepted through a separate consent step.
 - Setup-token issuance uses `issue_business_account_setup_token`; password setup continues to consume the token atomically through `set_business_password_with_application_token`.
 - Administrator approval uses `approve_business_if_review_clear`; a trigger locks and validates the pending business row before a new applicant review request can be inserted.
-- New applicant review, password setup, and card-validation links carry bearer tokens in URL fragments. The frontend strips the token from the address bar and sends it to the relevant function in a POST body.
+- Registration card-validation, applicant review, and password-setup flows carry bearer tokens in URL fragments where applicable. The frontend strips the token from the address bar and sends it to the relevant function in a POST body.
+- The applicant is taken directly from registration to Peach card validation. No separate card-validation request email is sent; the only registration email is the branded application confirmation after Peach verifies the card.
