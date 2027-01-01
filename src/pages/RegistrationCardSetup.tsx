@@ -65,7 +65,8 @@ export default function RegistrationCardSetup() {
             cardValidated: true,
             businessName: data.businessName || 'your business',
             email: data.email || 'your email',
-            confirmationEmailSent: Boolean(data.confirmationEmailSent)
+            confirmationEmailSent: Boolean(data.confirmationEmailSent),
+            registrationToken: token
           }
         });
         return { verified: true, retryable: false };
