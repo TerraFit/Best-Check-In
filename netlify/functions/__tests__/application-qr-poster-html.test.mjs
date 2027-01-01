@@ -10,6 +10,7 @@ test('renders the supplied A4 portrait poster layout with a logo, registered nam
   assert.match(html, /width:210mm;height:297mm/);
   assert.ok(html.includes(businessName));
   assert.match(html, /src="\/fastcheckin-logo\.png"/);
+  assert.match(html, /Hospitality, Connected/);
   assert.match(html, /SCAN TO CHECK IN/);
   assert.match(html, /<svg class="qr"/);
   assert.match(html, /No app required/);
