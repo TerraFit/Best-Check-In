@@ -89,6 +89,23 @@ export const handle = async (event, context) => {
     const apiKey = process.env.PEACH_ORCHESTRATION_API_KEY;
     const baseUrl = process.env.PEACH_ORCHESTRATION_BASE_URL?.replace(/\/$/, '');
     const deployContext = context?.deploy?.context;
+    const peachBaseUrlForDiagnostics = process.env.PEACH_ORCHESTRATION_BASE_URL;
+    let peachEnvironmentForDiagnostics = 'missing';
+    try {
+      const peachHost = new URL(peachBaseUrlForDiagnostics).hostname;
+      peachEnvironmentForDiagnostics = peachHost === 'app.sandbox-next.peachpayments.com'
+        ? 'sandbox'
+        : peachHost === 'app.next.peachpayments.com'
+          ? 'production'
+          : 'unrecognised-host';
+    } catch {
+      if (peachBaseUrlForDiagnostics) peachEnvironmentForDiagnostics = 'invalid-url';
+    }
+    console.log('[peach-confirm-registration-card] deploy-context diagnostic', {
+      deploy: deployContext ?? null,
+      deployId: context?.deploy?.id ?? null,
+      peachEnv: peachEnvironmentForDiagnostics
+    });
     const expectedEnvironment = deployContext === 'production' ? 'production' : 'sandbox';
     if (!['production', 'deploy-preview', 'branch-deploy'].includes(deployContext)) {
       return reply(503, { error: 'Peach environment does not match the trusted Netlify deploy context' });
