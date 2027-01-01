@@ -8,7 +8,8 @@ export function buildApplicationConfirmationEmail({
   plan,
   billingLabel,
   priceLabel,
-  setupUrl
+  setupUrl,
+  logoCid = 'fastcheckin-logo'
 }) {
   const safeEmail = escapeHtml(recipientEmail || 'there');
   const safeName = escapeHtml(businessName || 'your property');
