@@ -414,23 +414,14 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
           sendCount += 1;
           assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
           assert.ok(message.html.includes('cid:fastcheckin-logo'));
-          assert.equal(message.attachments.length, 2);
+          assert.equal(message.attachments.length, 1);
           assert.equal(message.attachments[0].filename, 'fastcheckin-logo.png');
           assert.equal(message.attachments[0].contentId, 'fastcheckin-logo');
           assert.equal(message.attachments[0].contentType, 'image/png');
           assert.match(message.html, /Application submitted/);
-          assert.match(message.attachments[1].filename, /Example-Lodge-fastcheckin-qr-poster\.pdf$/);
-          assert.equal(message.attachments[1].contentType, 'application/pdf');
-          const pdf = Buffer.from(message.attachments[1].content, 'base64');
-          assert.equal(pdf.subarray(0, 8).toString('ascii'), '%PDF-1.4');
-          assert.ok(pdf.includes(Buffer.from('/MediaBox [0 0 595.28 841.89]')));
-          assert.ok(pdf.includes(Buffer.from('WELCOME TO Example Lodge')));
-          assert.ok(pdf.includes(Buffer.from('SCAN TO CHECK IN')));
-          assert.ok(pdf.includes(Buffer.from('Open your camera and point it at the QR code')));
-          assert.ok(pdf.includes(Buffer.from('No app required - Takes less than 1 minute')));
-          assert.ok(pdf.includes(Buffer.from('Powered by www.fastcheckin.co.za')));
-          assert.ok(!pdf.includes(Buffer.from('application is approved')));
-          assert.ok(!pdf.includes(Buffer.from('print')));
+          assert.match(message.html, /Open and print your A4 QR poster/);
+          assert.match(message.html, /https:\/\/deploy-preview-86--fastcheckin\.netlify\.app\/.netlify\/functions\/business-qr-poster\?businessId=business-1/);
+          assert.match(message.text, /business-qr-poster\?businessId=business-1/);
           return { data: { id: 'resend-message-1' } };
         }
       }
