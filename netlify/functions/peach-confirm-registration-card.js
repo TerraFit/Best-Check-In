@@ -3,6 +3,7 @@ import { Resend } from 'resend';
 import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 import { buildApplicationConfirmationEmail } from './lib/application-confirmation-email.js';
+import { buildApplicationQrPoster } from './lib/application-qr-poster.js';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
@@ -65,6 +66,11 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       ? 'Contact FastCheckIn for an Enterprise quotation'
       : new Intl.NumberFormat('en-ZA', { style: 'currency', currency: pricing.currency || 'ZAR' }).format(pricing.amount) + (isAnnual ? ' per year' : ' per month');
 
+    const appBaseUrl = getAppBaseUrl(event);
+    const checkInUrl = `${appBaseUrl}/checkin/${business.id}`;
+    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl });
+    const posterFilename = `${businessName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
+
     const email = buildApplicationConfirmationEmail({
       recipientEmail: business.email,
       businessName,
@@ -80,7 +86,12 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       to: [business.email],
       subject: email.subject,
       html: email.html,
-      text: email.text
+      text: email.text,
+      attachments: [{
+        filename: posterFilename,
+        content: posterPdf.toString('base64'),
+        contentType: 'application/pdf'
+      }]
     });
     if (result?.error) {
       await releaseClaim(result.error.message || 'Resend rejected the confirmation email');
