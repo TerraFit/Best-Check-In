@@ -68,7 +68,8 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
 
     const appBaseUrl = getAppBaseUrl(event);
     const checkInUrl = `${appBaseUrl}/checkin/${business.id}`;
-    const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);\n    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl, logoBytes });
+    const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);
+    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl, logoBytes });
     const posterFilename = `${businessName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
 
     const email = buildApplicationConfirmationEmail({
@@ -77,7 +78,8 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       plan: plan.charAt(0).toUpperCase() + plan.slice(1),
       billingLabel,
       priceLabel,
-      setupUrl
+      setupUrl,
+      logoCid: 'fastcheckin-logo'
     });
     const resend = resendClient || new Resend(process.env.RESEND_API_KEY);
     sendAttemptStarted = true;
@@ -88,6 +90,11 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       html: email.html,
       text: email.text,
       attachments: [{
+        filename: 'fastcheckin-logo.png',
+        content: logoBytes.toString('base64'),
+        contentType: 'image/png',
+        contentId: 'fastcheckin-logo'
+      }, {
         filename: posterFilename,
         content: posterPdf.toString('base64'),
         contentType: 'application/pdf'
