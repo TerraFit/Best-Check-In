@@ -7,7 +7,7 @@ export async function buildApplicationQrPosterHtml({businessName,businessId}) {
  const name=String(businessName||'Your property').trim()||'Your property';
  const url='https://fastcheckin.co.za/checkin/'+encodeURIComponent(businessId);
  const qr=await QRCode.toString(url,{type:'svg',errorCorrectionLevel:'Q',margin:2,width:256,color:{dark:'#000000',light:'#FFFFFF'}});
- const size=Math.max(15,Math.min(27,495/Math.max(name.length*.58,1)));
+ const size=Math.max(11,Math.min(36,495/Math.max(name.length*.58,1)));
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHtml(name)+' – FastCheckIn Guest Check-in</title><style>'+
  '@import url(https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap);@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e9edf1;color:#132B45;font-family:Poppins,Arial,sans-serif}'+
  '.poster{position:relative;width:210mm;height:297mm;margin:0 auto;background:#fff;overflow:hidden;print-color-adjust:exact;-webkit-print-color-adjust:exact}'+
