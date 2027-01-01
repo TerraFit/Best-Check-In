@@ -78,11 +78,17 @@ test('registration does not accept a spoofable forwarded-for header as consent I
   });
 });
 
-test('registration records both consent facts and server-calculated subscription evidence', async () => {
+test('registration records both consent facts without sending a card-validation email', async () => {
   await withSetup(async () => {
+    process.env.RESEND_API_KEY = 'resend-test-key';
     let consentRow = null;
+    let resendCalled = false;
     global.fetch = async (url, options = {}) => {
       const target = String(url);
+      if (target.includes('api.resend.com')) {
+        resendCalled = true;
+        return response({ id: 'unexpected-email' });
+      }
       const method = options.method || 'GET';
       if (target.includes('/rest/v1/businesses?email=') && method === 'GET') return response([]);
       if (target.endsWith('/rest/v1/businesses') && method === 'POST') return response([{ id: 'business-test' }]);
@@ -98,6 +104,8 @@ test('registration records both consent facts and server-calculated subscription
     const body = JSON.parse(result.body);
     assert.equal(result.statusCode, 200);
     assert.equal(body.success, true);
+    assert.equal(resendCalled, false);
+    assert.equal(body.applicationEmailSent, undefined);
     assert.ok(consentRow);
     assert.equal(consentRow.agreement_accepted, true);
     assert.equal(consentRow.recurring_billing_accepted, true);
