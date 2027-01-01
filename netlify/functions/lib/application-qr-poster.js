@@ -17,7 +17,7 @@ const pdfText = (text, x, y, size, font = 'F1', color = NAVY) =>
 
 const decodePngToRgb = (png) => {
   const data = Buffer.from(png);
-  if (data.toString('ascii', 0, 8) !== '\x89PNG\r\n\x1a\n') throw new Error('FastCheckIn logo is not a PNG');
+  if ( !data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error('FastCheckIn logo is not a PNG');
   let width = 0, height = 0, bitDepth = 0, colorType = 0, interlace = 0;
   const idat = [];
   for (let offset = 8; offset < data.length;) {
