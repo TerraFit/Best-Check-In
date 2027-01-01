@@ -370,8 +370,8 @@ test('application confirmation template is hospitality-branded and contains the 
     setupUrl: 'https://fastcheckin.co.za/set-password#token=one-time'
   });
   assert.equal(email.subject, 'Your FastCheckIn application has been submitted');
-  assert.match(email.html, /fastcheckin-logo\\.png/);
-  assert.match(email.html, /images\\.unsplash\\.com/);
+  assert.ok(email.html.includes('fastcheckin-logo.png'));
+  assert.ok(email.html.includes('images.unsplash.com'));
   assert.match(email.html, /Application submitted/);
   assert.match(email.html, /48 business hours/);
   assert.match(email.html, /14-day free trial/);
@@ -379,7 +379,7 @@ test('application confirmation template is hospitality-branded and contains the 
   assert.match(email.html, /expires in 7 days/);
   assert.doesNotMatch(email.html, /Continue secure card validation|Complete your FastCheckIn application/);
   assert.match(email.text, /card has been validated successfully/);
-  assert.match(email.text, /inquiry@example\\.com/);
+  assert.ok(email.text.includes('inquiry@example.com'));
 });
 
 test('concurrent confirmation attempts are atomically claimed and send only one email', async () => {
@@ -410,7 +410,7 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
         send: async (message) => {
           sendCount += 1;
           assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
-          assert.match(message.html, /fastcheckin-logo\\.png/);
+          assert.ok(message.html.includes('fastcheckin-logo.png'));
           assert.match(message.html, /Application submitted/);
           return { data: { id: 'resend-message-1' } };
         }
