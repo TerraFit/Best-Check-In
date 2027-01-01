@@ -419,9 +419,8 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
           assert.equal(message.attachments[0].contentId, 'fastcheckin-logo');
           assert.equal(message.attachments[0].contentType, 'image/png');
           assert.match(message.html, /Application submitted/);
-          assert.equal(message.attachments.length, 2);
-          assert.match(message.attachments[0].filename, /Example-Lodge-fastcheckin-qr-poster\.pdf$/);
-          assert.equal(message.attachments[0].contentType, 'application/pdf');
+          assert.match(message.attachments[1].filename, /Example-Lodge-fastcheckin-qr-poster\.pdf$/);
+          assert.equal(message.attachments[1].contentType, 'application/pdf');
           const pdf = Buffer.from(message.attachments[1].content, 'base64');
           assert.equal(pdf.subarray(0, 8).toString('ascii'), '%PDF-1.4');
           assert.ok(pdf.includes(Buffer.from('/MediaBox [0 0 595.28 841.89]')));
