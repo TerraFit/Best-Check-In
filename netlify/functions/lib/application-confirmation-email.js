@@ -73,7 +73,7 @@ export function buildApplicationConfirmationEmail({
             </td></tr>
           </table>
           <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#687782">This secure setup link expires in 7 days and can only be used once. If it expires, contact FastCheckIn support.</p>
-          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Attached is your print-ready A4 guest check-in poster, personalised with your business name and QR code. You can print it now and display it once your application is approved. The QR code will become active after approval.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
           <p style="margin:0;color:#172b3a;font-size:14px;font-weight:bold">FastCheckIn</p>
           <p style="margin:4px 0 0;font-size:13px"><a href="https://fastcheckin.co.za" style="color:#c66a20;text-decoration:none">fastcheckin.co.za</a></p>
         </td></tr>
