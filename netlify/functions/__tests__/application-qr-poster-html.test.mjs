@@ -2,16 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApplicationQrPosterHtml } from '../lib/application-qr-poster-html.js';
 
-test('renders a single A4 portrait poster with a vector QR code and production check-in branding', async () => {
+test('renders the supplied A4 portrait poster layout with a logo, registered name, vector QR and full footer', async () => {
   const businessId = '7417fcbb-7771-4d44-8c7f-ccef573fa24b';
-  const html = await buildApplicationQrPosterHtml({ businessName: 'J-Bay Zebra Lodge', businessId });
+  const businessName = 'Jeffreys Bay Zebra Sanctuary Lodge & Bike Park Pty Ltd';
+  const html = await buildApplicationQrPosterHtml({ businessName, businessId });
   assert.match(html, /@page\{size:A4 portrait;margin:0\}/);
   assert.match(html, /width:210mm;height:297mm/);
-  assert.match(html, /J-Bay Zebra Lodge/);
+  assert.ok(html.includes(businessName));
+  assert.match(html, /src="\/fastcheckin-logo\.png"/);
   assert.match(html, /SCAN TO CHECK IN/);
   assert.match(html, /<svg class="qr"/);
   assert.match(html, /No app required/);
+  assert.match(html, /Powered by FastCheckIn/);
   assert.match(html, /www\.fastcheckin\.co\.za/);
+  assert.match(html, /white-space:nowrap;overflow:visible/);
   assert.match(html, /font-family:Poppins,Arial,sans-serif/);
 });
 
