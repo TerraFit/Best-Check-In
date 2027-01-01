@@ -99,7 +99,7 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
   commands.push(pdfText('Powered by www.fastcheckin.co.za', 145, 112, 13, 'F2', NAVY));
   if (logo) commands.push('q 150 0 0 41 222.64 55 cm /Im1 Do Q');
   else commands.push(pdfText('FastCheckIn', 238, 68, 22, 'F2', ORANGE));
-  const content = Buffer.from(commands.join('\\n'), 'latin1');
+  const content = Buffer.from(commands.join('\n'), 'latin1');
 
   const objects = [];
   const add = (body) => { objects.push(Buffer.isBuffer(body) ? body : Buffer.from(body, 'latin1')); return objects.length; };
@@ -110,27 +110,27 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
   if (logo) {
     const imageStream = Buffer.concat([
-      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.rgb.length} >>\\nstream\\n`, 'latin1'),
+      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.rgb.length} >>\nstream\n`, 'latin1'),
       logo.rgb,
-      Buffer.from('\\nendstream', 'latin1')
+      Buffer.from('\nendstream', 'latin1')
     ]);
     add(imageStream);
-  } else add('<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\\nstream\\n\\xff\\xff\\xff\\nendstream');
-  add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\\nstream\\n`, 'latin1'), content, Buffer.from('\\nendstream', 'latin1')]));
+  } else add('<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\nstream\n\xff\xff\xff\nendstream');
+  add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`, 'latin1'), content, Buffer.from('\nendstream', 'latin1')]));
 
-  const header = Buffer.from('%PDF-1.4\\n%âãÏÓ\\n', 'latin1');
+  const header = Buffer.from('%PDF-1.4\n%âãÏÓ\n', 'latin1');
   const chunks = [header];
   const offsets = [0];
   let length = header.length;
   objects.forEach((object, index) => {
     offsets.push(length);
-    const wrapped = Buffer.concat([Buffer.from(`${index + 1} 0 obj\\n`, 'latin1'), object, Buffer.from('\\nendobj\\n', 'latin1')]);
+    const wrapped = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`, 'latin1'), object, Buffer.from('\nendobj\n', 'latin1')]);
     chunks.push(wrapped); length += wrapped.length;
   });
   const xrefOffset = length;
   const xref = ['xref', `0 ${objects.length + 1}`, '0000000000 65535 f '];
   for (let i = 1; i < offsets.length; i++) xref.push(`${String(offsets[i]).padStart(10, '0')} 00000 n `);
-  chunks.push(Buffer.from(`${xref.join('\\n')}\\ntrailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`, 'latin1'));
+  chunks.push(Buffer.from(`${xref.join('\n')}\ntrailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`, 'latin1'));
   return Buffer.concat(chunks);
 };
 
