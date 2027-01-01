@@ -371,7 +371,7 @@ test('application confirmation template is hospitality-branded and contains the 
     setupUrl: 'https://fastcheckin.co.za/set-password#token=one-time'
   });
   assert.equal(email.subject, 'Your FastCheckIn application has been submitted');
-  assert.ok(email.html.includes('fastcheckin-logo.png'));
+  assert.ok(email.html.includes('cid:fastcheckin-logo'));
   assert.ok(email.html.includes('images.unsplash.com'));
   assert.match(email.html, /Application submitted/);
   assert.match(email.html, /48 business hours/);
@@ -391,7 +391,7 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
     let recordedSentState = false;
     global.fetch = async (url, options = {}) => {
       const target = String(url);
-      if (target === 'https://fastcheckin.co.za/fastcheckin-logo.png') return { ok: false, status: 404 };
+      if (target === 'https://deploy-preview-86--fastcheckin.netlify.app/fastcheckin-logo.png') return { ok: true, arrayBuffer: async () => Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGOQs4n6D8IMMAYAN7wGzYgpkEMAAAAASUVORK5CYII=', 'base64') };
       if (target.endsWith('/rpc/claim_business_registration_confirmation_email')) {
         claimCount += 1;
         const acquired = claimCount === 1;
@@ -413,15 +413,25 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
         send: async (message) => {
           sendCount += 1;
           assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
-          assert.ok(message.html.includes('fastcheckin-logo.png'));
+          assert.ok(message.html.includes('cid:fastcheckin-logo'));
+          assert.equal(message.attachments.length, 2);
+          assert.equal(message.attachments[0].filename, 'fastcheckin-logo.png');
+          assert.equal(message.attachments[0].contentId, 'fastcheckin-logo');
+          assert.equal(message.attachments[0].contentType, 'image/png');
           assert.match(message.html, /Application submitted/);
-          assert.equal(message.attachments.length, 1);
+          assert.equal(message.attachments.length, 2);
           assert.match(message.attachments[0].filename, /Example-Lodge-fastcheckin-qr-poster\.pdf$/);
           assert.equal(message.attachments[0].contentType, 'application/pdf');
-          const pdf = Buffer.from(message.attachments[0].content, 'base64');
+          const pdf = Buffer.from(message.attachments[1].content, 'base64');
           assert.equal(pdf.subarray(0, 8).toString('ascii'), '%PDF-1.4');
           assert.ok(pdf.includes(Buffer.from('/MediaBox [0 0 595.28 841.89]')));
-          assert.ok(pdf.includes(Buffer.from('www.fastcheckin.co.za')));
+          assert.ok(pdf.includes(Buffer.from('WELCOME TO Example Lodge')));
+          assert.ok(pdf.includes(Buffer.from('SCAN TO CHECK IN')));
+          assert.ok(pdf.includes(Buffer.from('Open your camera and point it at the QR code')));
+          assert.ok(pdf.includes(Buffer.from('No app required - Takes less than 1 minute')));
+          assert.ok(pdf.includes(Buffer.from('Powered by www.fastcheckin.co.za')));
+          assert.ok(!pdf.includes(Buffer.from('application is approved')));
+          assert.ok(!pdf.includes(Buffer.from('print')));
           return { data: { id: 'resend-message-1' } };
         }
       }
