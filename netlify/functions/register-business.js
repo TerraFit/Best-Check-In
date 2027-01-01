@@ -1,9 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'node:crypto';
 import { isIP } from 'node:net';
-import { Resend } from 'resend';
-import { buildRegistrationCardEmail } from './lib/registration-card-email.js';
-import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 import { getRegistrationConsentTerms } from './lib/registration-consent-terms.js';
 
@@ -389,44 +386,8 @@ export const handler = async (event) => {
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Could not prepare secure card setup. Please try again.' }) };
     }
 
-    let applicationEmailSent = false;
-    if (process.env.RESEND_API_KEY) {
-      try {
-        const resend = new Resend(process.env.RESEND_API_KEY);
-        const appUrl = getAppBaseUrl(event);
-        const cardSetupLink = `${appUrl}/registration-payment#token=${encodeURIComponent(registrationToken)}`;
-        const email = buildRegistrationCardEmail({ businessName: business.trading_name, validationUrl: cardSetupLink });
-        const sendResult = await resend.emails.send({
-          from: 'FastCheckIn <noreply@fastcheckin.co.za>',
-          to: [business.email],
-          subject: email.subject,
-          html: email.html,
-          text: email.text
-        });
-        if (sendResult?.error) throw new Error(sendResult.error.message || 'Email provider rejected the message');
-        const auditResponse = await fetch(`${supabaseUrl}/rest/v1/registration_application_tokens?token_hash=eq.${registrationTokenHash}`, {
-          method: 'PATCH',
-          headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-          body: JSON.stringify({ email_send_status: 'accepted', email_sent_at: new Date().toISOString(), resend_email_id: sendResult?.data?.id || null, email_error: null })
-        });
-        if (!auditResponse.ok) console.error('Could not record registration email send status:', await auditResponse.text());
-        applicationEmailSent = true;
-      } catch (emailError) {
-        const message = String(emailError?.message || 'Email could not be sent').slice(0, 500);
-        await fetch(`${supabaseUrl}/rest/v1/registration_application_tokens?token_hash=eq.${registrationTokenHash}`, {
-          method: 'PATCH',
-          headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-          body: JSON.stringify({ email_send_status: 'failed', email_error: message })
-        }).catch(() => undefined);
-        console.error('Registration continuation email failed:', message);
-      }
-    } else {
-      await fetch(`${supabaseUrl}/rest/v1/registration_application_tokens?token_hash=eq.${registrationTokenHash}`, {
-        method: 'PATCH',
-        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ email_send_status: 'not_configured', email_error: 'RESEND_API_KEY is not configured' })
-      }).catch(() => undefined);
-    }
+    // Card validation is completed directly in the registration flow.
+    // Do not email a second link asking the applicant to repeat that step.
 
     // ============================================================
     // RETURN SUCCESS RESPONSE
@@ -438,8 +399,7 @@ export const handler = async (event) => {
         success: true,
         businessId: businessId,
         registrationToken,
-        applicationEmailSent,
-        message: 'Application created. Complete card validation to submit it for review.'
+        message: 'Application created. Continue with secure card validation to submit it for review.'
       })
     };
 
