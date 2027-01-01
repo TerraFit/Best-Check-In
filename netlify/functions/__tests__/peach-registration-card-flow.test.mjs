@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
-const { handle: handler, default: confirmNetlifyHandler } = await import('../peach-confirm-registration-card.js');
+const { handle: handler, default: confirmNetlifyHandler, sendApplicationConfirmation } = await import('../peach-confirm-registration-card.js');
+import { buildApplicationConfirmationEmail } from '../lib/application-confirmation-email.js';
 const { handle: intentHandler, default: intentNetlifyHandler } = await import('../peach-registration-card-intent.mjs');
 
 const envKeys = ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'PEACH_ORCHESTRATION_API_KEY', 'PEACH_ORCHESTRATION_BASE_URL', 'PEACH_PROFILE_ID', 'PEACH_ORCHESTRATION_SDK_URL', 'PEACH_PUBLISHABLE_KEY', 'RESEND_API_KEY'];
@@ -355,5 +356,90 @@ test('deployed intent entry point uses Sandbox with modern Netlify deploy contex
     assert.equal(response.status, 200);
     assert.ok(peachUrl?.startsWith('['https:', '', ['app', 'sandbox-next', 'peachpayments', 'com'].join('.'), ''].join('/')'));
     assert.equal((await response.json()).paymentId, 'pay_test_modern');
+  });
+});
+
+
+test('application confirmation template is hospitality-branded and contains the approved message', () => {
+  const email = buildApplicationConfirmationEmail({
+    recipientEmail: 'inquiry@example.com',
+    businessName: 'Example Lodge',
+    plan: 'Starter',
+    billingLabel: 'Monthly billing',
+    priceLabel: 'R 349,00 per month',
+    setupUrl: 'https://fastcheckin.co.za/set-password#token=one-time'
+  });
+  assert.equal(email.subject, 'Your FastCheckIn application has been submitted');
+  assert.match(email.html, /fastcheckin-logo\\.png/);
+  assert.match(email.html, /images\\.unsplash\\.com/);
+  assert.match(email.html, /Application submitted/);
+  assert.match(email.html, /48 business hours/);
+  assert.match(email.html, /14-day free trial/);
+  assert.match(email.html, /Set up your business account/);
+  assert.match(email.html, /expires in 7 days/);
+  assert.doesNotMatch(email.html, /Continue secure card validation|Complete your FastCheckIn application/);
+  assert.match(email.text, /card has been validated successfully/);
+  assert.match(email.text, /inquiry@example\\.com/);
+});
+
+test('concurrent confirmation attempts are atomically claimed and send only one email', async () => {
+  await withEnv(async () => {
+    process.env.RESEND_API_KEY = 'resend-test-key';
+    let claimCount = 0;
+    let sendCount = 0;
+    let recordedSentState = false;
+    global.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (target.endsWith('/rpc/claim_business_registration_confirmation_email')) {
+        claimCount += 1;
+        const payload = JSON.parse(options.body);
+        assert.equal(payload.p_business_id, 'business-1');
+        return { ok: true, json: async () => claimCount === 1 };
+      }
+      if (target.endsWith('/rpc/issue_business_account_setup_token')) {
+        return { ok: true, json: async () => null };
+      }
+      if (target.includes('/rest/v1/businesses?id=eq.business-1&registration_confirmation_email_status=eq.sending')) {
+        recordedSentState = true;
+        return { ok: true, json: async () => [{ id: 'business-1' }] };
+      }
+      throw new Error(`Unexpected fetch: ${target}`);
+    };
+    const resendClient = {
+      emails: {
+        send: async (message) => {
+          sendCount += 1;
+          assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
+          assert.match(message.html, /fastcheckin-logo\\.png/);
+          assert.match(message.html, /Application submitted/);
+          return { data: { id: 'resend-message-1' } };
+        }
+      }
+    };
+    const business = {
+      id: 'business-1',
+      trading_name: 'Example Lodge',
+      email: 'inquiry@example.com',
+      current_plan: 'starter',
+      billing_cycle: 'monthly',
+      total_rooms: 5,
+      registration_confirmation_sent_at: null,
+      registration_confirmation_email_status: 'pending'
+    };
+    const args = {
+      event: { headers: { host: 'deploy-preview-86--fastcheckin.netlify.app' } },
+      supabaseUrl: 'https://supabase.example',
+      serviceKey: 'service-test-key',
+      business,
+      resendClient
+    };
+    const results = await Promise.all([
+      sendApplicationConfirmation(args),
+      sendApplicationConfirmation(args)
+    ]);
+    assert.deepEqual(results.sort(), [false, true]);
+    assert.equal(claimCount, 2);
+    assert.equal(sendCount, 1);
+    assert.equal(recordedSentState, true);
   });
 });
