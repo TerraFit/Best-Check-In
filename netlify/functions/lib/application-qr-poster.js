@@ -69,26 +69,21 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
   const commands = [];
   commands.push('1 1 1 rg 0 0 595.28 841.89 re f');
   commands.push(`${ORANGE} RG 3 w 28 28 539.28 785.89 re S`);
-  commands.push(`${ORANGE} rg 28 760 539.28 81.89 re f`);
-  if (logo) commands.push('q 170 0 0 42 212.64 780 cm /Im1 Do Q');
-  else {
-    commands.push(pdfText('FastCheckIn', 210, 795, 30, 'F2', '1 1 1'));
-  }
-  commands.push(pdfText('HOSPITALITY, CONNECTED.', 190, 738, 13, 'F2', ORANGE));
-  commands.push(pdfText('WELCOME TO', 240, 718, 11, 'F2', '0.40 0.45 0.49'));
-  const name = escapePdfText(businessName || 'Your property');
-  const nameSize = name.length > 34 ? 20 : name.length > 24 ? 24 : 29;
-  commands.push(pdfText(name, Math.max(45, (PAGE_W - name.length * nameSize * 0.52) / 2), 680, nameSize, 'F2'));
-  commands.push(pdfText('SCAN TO CHECK IN', 205, 630, 15, 'F2', NAVY));
+  const safeName = escapePdfText(businessName || 'Your property');
+  const welcome = `WELCOME TO ${safeName}`;
+  const welcomeSize = welcome.length > 42 ? 23 : welcome.length > 30 ? 27 : 34;
+  const welcomeWidth = welcome.length * welcomeSize * 0.52;
+  commands.push(pdfText(welcome, Math.max(36, (PAGE_W - welcomeWidth) / 2), 752, welcomeSize, 'F2', NAVY));
+  commands.push(pdfText('SCAN TO CHECK IN', 160, 690, 28, 'F2', ORANGE));
 
   const quiet = 4;
   const count = qrMatrix.size + quiet * 2;
-  const moduleSize = 5.2;
+  const moduleSize = Math.min(5.1, 340 / count);
   const qrSize = count * moduleSize;
   const startX = (PAGE_W - qrSize) / 2;
-  const startY = 280;
+  const startY = 330;
   commands.push('0.97 0.98 0.98 rg');
-  commands.push(`${(startX - 15).toFixed(2)} ${(startY - 15).toFixed(2)} ${(qrSize + 30).toFixed(2)} ${(qrSize + 30).toFixed(2)} re f`);
+  commands.push(`${(startX - 14).toFixed(2)} ${(startY - 14).toFixed(2)} ${(qrSize + 28).toFixed(2)} ${(qrSize + 28).toFixed(2)} re f`);
   commands.push('0 0 0 rg');
   for (let row = 0; row < qrMatrix.size; row++) {
     for (let col = 0; col < qrMatrix.size; col++) {
@@ -99,13 +94,12 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
       }
     }
   }
-  commands.push(pdfText('www.fastcheckin.co.za', 185, 235, 18, 'F2', ORANGE));
-  commands.push(pdfText('Your digital guest check-in starts here.', 171, 205, 11, 'F1', '0.35 0.40 0.44'));
-  commands.push('0.88 0.90 0.91 RG 0.8 w 70 175 m 525 175 l S');
-  commands.push(pdfText('This QR code becomes active once your FastCheckIn application is approved.', 93, 145, 9, 'F1', '0.35 0.40 0.44'));
-  commands.push(pdfText('Please display this poster at your reception or guest check-in point.', 115, 127, 9, 'F1', '0.35 0.40 0.44'));
-  commands.push(pdfText('FastCheckIn  |  Hospitality, connected.', 190, 75, 9, 'F2', NAVY));
-  const content = Buffer.from(commands.join('\n'), 'latin1');
+  commands.push(pdfText('Open your camera and point it at the QR code', 82, 270, 15, 'F2', NAVY));
+  commands.push(pdfText('No app required - Takes less than 1 minute', 105, 242, 13, 'F1', '0.35 0.40 0.44'));
+  commands.push(pdfText('Powered by www.fastcheckin.co.za', 145, 112, 13, 'F2', NAVY));
+  if (logo) commands.push('q 150 0 0 41 222.64 55 cm /Im1 Do Q');
+  else commands.push(pdfText('FastCheckIn', 238, 68, 22, 'F2', ORANGE));
+  const content = Buffer.from(commands.join('\\n'), 'latin1');
 
   const objects = [];
   const add = (body) => { objects.push(Buffer.isBuffer(body) ? body : Buffer.from(body, 'latin1')); return objects.length; };
@@ -116,40 +110,40 @@ const buildPdf = ({ businessName, qrMatrix, logo }) => {
   add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
   if (logo) {
     const imageStream = Buffer.concat([
-      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.rgb.length} >>\nstream\n`, 'latin1'),
+      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${logo.rgb.length} >>\\nstream\\n`, 'latin1'),
       logo.rgb,
-      Buffer.from('\nendstream', 'latin1')
+      Buffer.from('\\nendstream', 'latin1')
     ]);
     add(imageStream);
-  } else add('<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\nstream\n\xff\xff\xff\nendstream');
-  add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\nstream\n`, 'latin1'), content, Buffer.from('\nendstream', 'latin1')]));
+  } else add('<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 3 >>\\nstream\\n\\xff\\xff\\xff\\nendstream');
+  add(Buffer.concat([Buffer.from(`<< /Length ${content.length} >>\\nstream\\n`, 'latin1'), content, Buffer.from('\\nendstream', 'latin1')]));
 
-  const header = Buffer.from('%PDF-1.4\n%âãÏÓ\n', 'latin1');
+  const header = Buffer.from('%PDF-1.4\\n%âãÏÓ\\n', 'latin1');
   const chunks = [header];
   const offsets = [0];
   let length = header.length;
   objects.forEach((object, index) => {
     offsets.push(length);
-    const wrapped = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`, 'latin1'), object, Buffer.from('\nendobj\n', 'latin1')]);
+    const wrapped = Buffer.concat([Buffer.from(`${index + 1} 0 obj\\n`, 'latin1'), object, Buffer.from('\\nendobj\\n', 'latin1')]);
     chunks.push(wrapped); length += wrapped.length;
   });
   const xrefOffset = length;
   const xref = ['xref', `0 ${objects.length + 1}`, '0000000000 65535 f '];
   for (let i = 1; i < offsets.length; i++) xref.push(`${String(offsets[i]).padStart(10, '0')} 00000 n `);
-  const trailer = Buffer.from(`${xref.join('\n')}\ntrailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`, 'latin1');
-  chunks.push(trailer);
+  chunks.push(Buffer.from(`${xref.join('\\n')}\\ntrailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`, 'latin1'));
   return Buffer.concat(chunks);
 };
 
-export async function buildApplicationQrPoster({ businessName, checkInUrl, logoUrl = 'https://fastcheckin.co.za/fastcheckin-logo.png' }) {
+export async function fetchFastCheckInLogo(logoUrl) {
+  const response = await fetch(logoUrl, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(`FastCheckIn logo request failed (${response.status})`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+export async function buildApplicationQrPoster({ businessName, checkInUrl, logoBytes }) {
   if (!checkInUrl || !/^https:\/\//i.test(checkInUrl)) throw new Error('A secure business check-in URL is required');
+  if (!logoBytes) throw new Error('The official FastCheckIn logo is required to build the poster');
   const qr = QRCode.create(checkInUrl, { errorCorrectionLevel: 'H' });
-  let logo = null;
-  try {
-    const response = await fetch(logoUrl, { signal: AbortSignal.timeout(5000) });
-    if (response.ok) logo = decodePngToRgb(await response.arrayBuffer());
-  } catch (error) {
-    console.warn('[application-qr-poster] Could not load logo; using text wordmark:', error?.message || error);
-  }
+  const logo = decodePngToRgb(logoBytes);
   return buildPdf({ businessName, qrMatrix: qr.modules, logo });
 }
