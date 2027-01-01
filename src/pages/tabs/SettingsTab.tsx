@@ -81,7 +81,7 @@ export function SettingsTab(props: SettingsTabProps) {
       <div className="mt-8 pt-6 border-t border-gray-200">
         <h4 className="text-md font-semibold text-gray-900 mb-2">Guest check-in poster</h4>
         <p className="text-sm text-gray-600 mb-4">
-          Download the same personalised A4 QR poster included with your application confirmation email.
+          Open your personalised A4 QR poster, then print it or save it as a PDF.
         </p>
         {props.business?.status === 'approved' && props.business?.service_paused !== true ? (
           <button
@@ -100,15 +100,17 @@ export function SettingsTab(props: SettingsTabProps) {
                   try { const data = await response.json(); if (data?.error) message = data.error; } catch { /* retain generic message */ }
                   throw new Error(message);
                 }
-                const pdf = await response.blob();
-                const objectUrl = URL.createObjectURL(pdf);
+                const html = await response.text();
+                const posterPage = new Blob([html], { type: 'text/html;charset=utf-8' });
+                const objectUrl = URL.createObjectURL(posterPage);
                 const link = document.createElement('a');
                 link.href = objectUrl;
-                link.download = `${String(props.business?.trading_name || 'FastCheckIn').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
+                link.target = '_blank';
+                link.rel = 'noopener';
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
-                URL.revokeObjectURL(objectUrl);
+                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
               } catch (error: any) {
                 setPosterError(error?.message || 'Could not download the guest check-in poster.');
               } finally {
@@ -117,7 +119,7 @@ export function SettingsTab(props: SettingsTabProps) {
             }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-medium transition-colors"
           >
-            {downloadingPoster ? 'Preparing poster…' : 'Download A4 QR poster'}
+            {downloadingPoster ? 'Preparing poster…' : 'Open A4 QR poster'}
           </button>
         ) : (
           <p className="text-sm text-gray-500">The poster will be available once your business account is approved and active.</p>

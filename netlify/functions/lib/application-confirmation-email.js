@@ -9,7 +9,8 @@ export function buildApplicationConfirmationEmail({
   billingLabel,
   priceLabel,
   setupUrl,
-  logoCid = 'fastcheckin-logo'
+  logoCid = 'fastcheckin-logo',
+  posterUrl
 }) {
   const safeEmail = escapeHtml(recipientEmail || 'there');
   const safeName = escapeHtml(businessName || 'your property');
@@ -17,6 +18,7 @@ export function buildApplicationConfirmationEmail({
   const safeBilling = escapeHtml(billingLabel || 'Monthly billing');
   const safePrice = escapeHtml(priceLabel || 'As agreed');
   const safeSetupUrl = escapeHtml(setupUrl);
+  const safePosterUrl = escapeHtml(posterUrl || 'https://fastcheckin.co.za');
   const subject = 'Your FastCheckIn application has been submitted';
   const preview = 'Your card has been validated and your application is now under review.';
 
@@ -74,7 +76,7 @@ export function buildApplicationConfirmationEmail({
             </td></tr>
           </table>
           <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#687782">This secure setup link expires in 7 days and can only be used once. If it expires, contact FastCheckIn support.</p>
-          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Your personalised guest check-in poster is attached.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Your personalised guest check-in poster is ready. <a href='${safePosterUrl}' style='color:#c66a20;font-weight:bold'>Open and print your A4 QR poster</a>.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
           <p style="margin:0;color:#172b3a;font-size:14px;font-weight:bold">FastCheckIn</p>
           <p style="margin:4px 0 0;font-size:13px"><a href="https://fastcheckin.co.za" style="color:#c66a20;text-decoration:none">fastcheckin.co.za</a></p>
         </td></tr>

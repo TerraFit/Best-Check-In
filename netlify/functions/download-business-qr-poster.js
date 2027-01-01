@@ -1,6 +1,5 @@
 import auth from './_auth.cjs';
-import { getAppBaseUrl } from './lib/app-base-url.js';
-import { buildApplicationQrPoster, fetchFastCheckInLogo } from './lib/application-qr-poster.js';
+import { buildApplicationQrPosterHtml } from './lib/application-qr-poster-html.js';
 
 const { requireBusinessActor, resolveTenant, requireBusinessPermission, authFailure } = auth;
 const headers = {
@@ -39,24 +38,14 @@ export const handler = async (event) => {
       return { statusCode: 403, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'The guest check-in poster is available once the business account is approved and active.' }) };
     }
 
-    const appBaseUrl = getAppBaseUrl(event);
-    const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);
-    const pdf = await buildApplicationQrPoster({
+    const html = await buildApplicationQrPosterHtml({
       businessName: business.trading_name || 'Your property',
-      checkInUrl: `${appBaseUrl}/checkin/${business.id}`,
-      logoBytes
+      businessId: business.id
     });
-    const filename = `${String(business.trading_name || 'FastCheckIn').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
     return {
       statusCode: 200,
-      headers: {
-        ...headers,
-        'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-        'Content-Length': String(pdf.length)
-      },
-      isBase64Encoded: true,
-      body: pdf.toString('base64')
+      headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+      body: html
     };
   } catch (error) {
     console.error('[download-business-qr-poster] Failed to generate poster:', error?.message || error);

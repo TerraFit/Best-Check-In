@@ -3,7 +3,7 @@ import { Resend } from 'resend';
 import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 import { buildApplicationConfirmationEmail } from './lib/application-confirmation-email.js';
-import { buildApplicationQrPoster, fetchFastCheckInLogo } from './lib/application-qr-poster.js';
+import { fetchFastCheckInLogo } from './lib/application-qr-poster.js';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
@@ -67,10 +67,8 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       : new Intl.NumberFormat('en-ZA', { style: 'currency', currency: pricing.currency || 'ZAR' }).format(pricing.amount) + (isAnnual ? ' per year' : ' per month');
 
     const appBaseUrl = getAppBaseUrl(event);
-    const checkInUrl = `${appBaseUrl}/checkin/${business.id}`;
     const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);
-    const posterPdf = await buildApplicationQrPoster({ businessName, checkInUrl, logoBytes });
-    const posterFilename = `${businessName.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) || 'business'}-fastcheckin-qr-poster.pdf`;
+    const posterUrl = `${appBaseUrl}/.netlify/functions/business-qr-poster?businessId=${encodeURIComponent(business.id)}`;
 
     const email = buildApplicationConfirmationEmail({
       recipientEmail: business.email,
@@ -79,7 +77,8 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       billingLabel,
       priceLabel,
       setupUrl,
-      logoCid: 'fastcheckin-logo'
+      logoCid: 'fastcheckin-logo',
+      posterUrl
     });
     const resend = resendClient || new Resend(process.env.RESEND_API_KEY);
     sendAttemptStarted = true;
@@ -94,10 +93,6 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
         content: logoBytes.toString('base64'),
         contentType: 'image/png',
         contentId: 'fastcheckin-logo'
-      }, {
-        filename: posterFilename,
-        content: posterPdf.toString('base64'),
-        contentType: 'application/pdf'
       }]
     });
     if (result?.error) {
