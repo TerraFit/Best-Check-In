@@ -38,8 +38,11 @@ export const handler = async (event) => {
       return { statusCode: 403, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'The guest check-in poster is available once the business account is approved and active.' }) };
     }
 
+    if (!business.trading_name) {
+      return { statusCode: 422, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'A guest-facing trading name is required to generate this poster.' }) };
+    }
     const html = await buildApplicationQrPosterHtml({
-      businessName: business.registered_name || business.legal_name || business.trading_name,
+      businessName: business.trading_name,
       businessId: business.id
     });
     return {
