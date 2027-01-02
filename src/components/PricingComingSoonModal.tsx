@@ -3,11 +3,15 @@ import { X } from 'lucide-react';
 import TurnstileWidget from './TurnstileWidget';
 import { useTranslation } from '../i18n';
 
-type Props = { open: boolean; onClose: () => void };
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  initialValues?: { companyName?: string; email?: string; telephone?: string; address?: string };
+};
 
 const ENTERPRISE_MESSAGE = 'Enterprise is designed for businesses managing 2 or more establishments. The base price covers up to 21 combined rooms; additional five-room blocks are charged beyond that, with applicable Enterprise volume discounts. Complete the form and we will contact you when centralised portfolio management and consolidated analytics become available.';
 
-export default function PricingComingSoonModal({ open, onClose }: Props) {
+export default function PricingComingSoonModal({ open, onClose, initialValues }: Props) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,10 +97,10 @@ export default function PricingComingSoonModal({ open, onClose }: Props) {
         <form onSubmit={submitLead} className="px-6 py-6 md:px-8">
           <div className="grid gap-4 md:grid-cols-2">
             <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_full_name')}</span><input name="fullName" required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
-            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_company')}</span><input name="companyName" required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
-            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_email')}</span><input name="email" type="email" required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
-            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_telephone')}</span><input name="telephone" type="tel" required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
-            <label className="md:col-span-2"><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_address')}</span><input name="address" required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
+            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_company')}</span><input name="companyName" defaultValue={initialValues?.companyName || ''} required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
+            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_email')}</span><input name="email" type="email" defaultValue={initialValues?.email || ''} required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
+            <label><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_telephone')}</span><input name="telephone" type="tel" defaultValue={initialValues?.telephone || ''} required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
+            <label className="md:col-span-2"><span className="mb-1.5 block text-sm font-semibold">{t('landing_form_address')}</span><input name="address" defaultValue={initialValues?.address || ''} required className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3" /></label>
           </div>
           <TurnstileWidget action="homepage-enquiry" onToken={setTurnstileToken} resetKey={turnstileResetKey} />
           {message && <p role="status" className="mt-5 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-700">{message}</p>}
