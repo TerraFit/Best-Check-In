@@ -42,7 +42,7 @@ export const handler = async function (event) {
     if (business.status === 'pending' || status === 'pending_approval') {
       message = business.auto_renew_enabled === true
         ? 'Application pending review. No subscription amount is taken now; the 14-day free trial begins on the day after approval.'
-        : 'Application pending review. Recurring billing has been cancelled; fresh consent and card validation are required before approval.';
+        : 'Application pending review. Recurring billing has been cancelled; contact FastCheckIn to arrange fresh consent and card validation before approval.';
       charge = getPlanPricing(effectivePlan, billingCycle, business.total_rooms).amount;
     } else if (status === 'complimentary') {
       message = `Complimentary ${getPackage(effectivePlan).name} plan access`;
