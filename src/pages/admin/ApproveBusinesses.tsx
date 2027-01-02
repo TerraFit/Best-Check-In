@@ -33,6 +33,8 @@ interface Business {
   setup_complete?: boolean;
   created_at: string;
   registration_payment_status?: string;
+  auto_renew_enabled?: boolean;
+  subscription_cancelled_at?: string | null;
 }
 
 export default function ApproveBusinesses() {
@@ -326,7 +328,8 @@ export default function ApproveBusinesses() {
 
                   <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
                     <p className="text-sm text-gray-600">
-                      Card validation: <strong className={business.registration_payment_status === 'verified' ? 'text-green-700' : 'text-amber-700'}>{business.registration_payment_status || 'Not verified'}</strong>
+                      <span className="mr-4">Card validation: <strong className={business.registration_payment_status === 'verified' ? 'text-green-700' : 'text-amber-700'}>{business.registration_payment_status || 'Not verified'}</strong></span>
+                      <span>Recurring billing: <strong className={business.auto_renew_enabled === true && !business.subscription_cancelled_at ? 'text-green-700' : 'text-red-700'}>{business.auto_renew_enabled === true && !business.subscription_cancelled_at ? 'Authorised' : 'Cancelled / not authorised'}</strong></span>
                     </p>
                     <div className="flex flex-wrap justify-end gap-3">
                       <button
@@ -344,8 +347,8 @@ export default function ApproveBusinesses() {
                       </button>
                       <button
                         onClick={() => handleApprove(business.id)}
-                        disabled={approvingId === business.id || business.registration_payment_status !== 'verified'}
-                        title={business.registration_payment_status !== 'verified' ? 'Peach card validation must be completed before approval' : 'Approve business'}
+                        disabled={approvingId === business.id || business.registration_payment_status !== 'verified' || business.auto_renew_enabled !== true || !!business.subscription_cancelled_at}
+                        title={business.registration_payment_status !== 'verified' ? 'Peach card validation must be completed before approval' : (business.auto_renew_enabled !== true || !!business.subscription_cancelled_at) ? 'Recurring billing consent has been cancelled; fresh consent and card validation are required before approval' : 'Approve business'}
                         className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                       >
                         {approvingId === business.id ? (
@@ -362,6 +365,11 @@ export default function ApproveBusinesses() {
                       <p className="text-right text-sm text-amber-700">
                         Approval is locked until the applicant completes Peach card validation. Current status: {business.registration_payment_status || 'not_started'}.
                       </p>
+                    </div>
+                  )}
+                  {(business.auto_renew_enabled !== true || !!business.subscription_cancelled_at) && (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                      The applicant cancelled or has not authorised recurring billing. Do not approve this application. Fresh recurring-billing consent and card validation are required; contact FastCheckIn to arrange the next step.
                     </div>
                   )}
                   {reviewRequestsByBusiness[business.id] && reviewRequestsByBusiness[business.id].length > 0 && (
