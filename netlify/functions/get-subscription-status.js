@@ -39,7 +39,12 @@ export const handler = async function (event) {
     let validUntil = null;
     let trialDaysLeft = null;
 
-    if (status === 'complimentary') {
+    if (business.status === 'pending' || status === 'pending_approval') {
+      message = business.auto_renew_enabled === true
+        ? 'Application pending review. No subscription amount is taken now; the 14-day free trial begins on the day after approval.'
+        : 'Application pending review. Recurring billing has been cancelled; fresh consent and card validation are required before approval.';
+      charge = getPlanPricing(effectivePlan, billingCycle, business.total_rooms).amount;
+    } else if (status === 'complimentary') {
       message = `Complimentary ${getPackage(effectivePlan).name} plan access`;
     } else if (status === 'trial' || status === 'trialing') {
       message = `Free trial${business.trial_end ? ` until ${new Date(business.trial_end).toLocaleDateString()}` : ''}`;
@@ -89,10 +94,13 @@ export const handler = async function (event) {
         guestCheckInEnabled: status !== 'restricted',
         autoRenewEnabled: business.auto_renew_enabled === true,
         subscriptionCancelledAt: business.subscription_cancelled_at || null,
+        applicationPending: business.status === 'pending',
         cancellationEffectiveAt: business.subscription_cancelled_at
-          ? ((status === 'trial' || status === 'trialing') ? business.trial_end : (business.payment_due_date || business.next_billing_date || null))
+          ? (business.status === 'pending'
+            ? business.subscription_cancelled_at
+            : (status === 'trial' || status === 'trialing') ? business.trial_end : (business.payment_due_date || business.next_billing_date || null))
           : null,
-        canCancel: business.auto_renew_enabled === true && ['trial', 'trialing', 'active', 'checkin_only', 'past_due'].includes(status),
+        canCancel: business.auto_renew_enabled === true && (business.status === 'pending' || ['trial', 'trialing', 'active', 'checkin_only', 'past_due'].includes(status)),
         paymentFailureCount: Number(business.payment_failure_count || 0),
         paymentLastError: business.payment_last_error || null,
         paymentStatus: business.payment_status || null,
