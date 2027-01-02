@@ -31,7 +31,13 @@ async function supabaseRequest(path, options = {}) {
 async function sendSms(to, code) {
   const apiKey = process.env.ESMS_AFRICA_API_KEY;
   const senderId = process.env.ESMS_AFRICA_SENDER_ID;
-  const endpoint = process.env.ESMS_AFRICA_API_URL || 'https://sms.esmsafrica.io/api/messages/send';
+  const endpoint = process.env.ESMS_AFRICA_API_URL;
+
+  if (!endpoint) {
+    const error = new Error('eSMS Africa API URL is not configured');
+    error.code = 'ESMS_CONFIG_MISSING';
+    throw error;
+  }
 
   if (!apiKey) {
     const error = new Error('eSMS Africa SMS provider is not configured');
