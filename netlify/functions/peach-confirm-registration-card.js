@@ -57,7 +57,7 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
     }
 
     const setupUrl = `${getAppBaseUrl(event)}/set-password#token=${encodeURIComponent(setupToken)}`;
-    const businessName = String(business.registered_name || business.legal_name || business.trading_name || 'your business');
+    const businessName = String(business.trading_name || 'your business');
     const plan = String(business.current_plan || business.subscription_tier || 'selected package');
     const billingCycle = String(business.billing_cycle || 'monthly').toLowerCase();
     const isAnnual = billingCycle === 'annual' || billingCycle === 'yearly';
