@@ -5,10 +5,7 @@ import { buildApplicationQrPosterHtml } from '../lib/application-qr-poster-html.
 const businessId = '7417fcbb-7771-4d44-8c7f-ccef573fa24b';
 
 test('uses the supplied A4 template and preserves its branding and footer', async () => {
-  const html = await buildApplicationQrPosterHtml({
-    businessName: 'Deltabox',
-    businessId
-  });
+  const html = await buildApplicationQrPosterHtml({ businessName: 'Deltabox', businessId });
   assert.match(html, /@page\{size:A4;margin:0\}/);
   assert.match(html, /viewBox="0 0 595\.28 841\.89"/);
   assert.match(html, /data:image\/webp;base64,/);
@@ -17,7 +14,7 @@ test('uses the supplied A4 template and preserves its branding and footer', asyn
   assert.match(html, /SCAN TO CHECK IN/);
   assert.match(html, /Open your camera and point it at the QR code/);
   assert.match(html, /FastCheckIn poster - Deltabox/);
-  assert.match(html, /errorCorrectionLevel/ === undefined ? /<path transform="translate\(170 368\)/ : /<path transform="translate\(170 368\)/);
+  assert.match(html, /<path transform="translate\(170 368\) scale\(5\.688888888888889\)" d="[^"]+"\/>/);
 });
 
 test('replaces the template QR artwork with business-specific QR data', async () => {
@@ -44,4 +41,5 @@ test('escapes business names and shrinks long names to the 495-unit width', asyn
   const long = await buildApplicationQrPosterHtml({ businessName: longName, businessId });
   assert.match(long, /font-size="(?:1[2-9]|2[0-9]|3[0-5])"/);
   assert.ok(long.includes(longName));
+  assert.match(long, /textLength="495" lengthAdjust="spacingAndGlyphs"/);
 });
