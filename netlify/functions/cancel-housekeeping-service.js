@@ -3,6 +3,7 @@
 // The elapsed service timer is never paused.
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 import rbac from './_rbac.cjs';
 
 const { requireBusinessActor, resolveTenant, authFailure } = auth;
@@ -39,7 +40,10 @@ export const handler = async (event) => {
   if (reason.length > 500) return response(400, headers, { success: false, error: 'Cancellation reason is too long' });
   if (!body.sessionId) return response(400, headers, { success: false, error: 'sessionId is required' });
   const scope = resolveTenant(principal, body.businessId || null); if (!scope.ok) return authFailure(scope, headers);
-  const businessId = scope.businessId; const supabaseUrl = process.env.SUPABASE_URL; const key = process.env.SUPABASE_SERVICE_KEY;
+  const businessId = scope.businessId;
+  const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+  if (subscriptionDenied) return response(subscriptionDenied.statusCode, headers, subscriptionDenied.body);
+  const supabaseUrl = process.env.SUPABASE_URL; const key = process.env.SUPABASE_SERVICE_KEY;
   if (!supabaseUrl || !key) return response(500, headers, { success: false, error: 'Server configuration error' });
   const read = { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' }; const write = { ...read, 'Content-Type': 'application/json', Prefer: 'return=representation' }; const q = (v) => encodeURIComponent(v);
   try {

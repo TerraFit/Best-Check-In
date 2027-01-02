@@ -1,8 +1,10 @@
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
 const {
   authenticateHousekeepingServiceLive,
   resolveBusinessId,
   schemaMissingResponse,
-} = require('./_housekeepingServiceAuth.cjs');
+} = housekeepingServiceAuth;
 
 const SERVICE_TYPES = ['refresh', 'full_service', 'deep_cleaning', 'mattress_flip_air', 'checkout_inspection'];
 const QUALITY_RESULTS = ['pending', 'passed', 'passed_with_minor_issue', 'failed_rework_required'];
@@ -52,7 +54,7 @@ function out(m) {
 }
 function dateOnly(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null; }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return response(204, {});
   if (event.httpMethod !== 'GET') return response(405, { success: false, error: 'Method Not Allowed' });
   try {
@@ -63,6 +65,10 @@ exports.handler = async (event) => {
     const scope = resolveBusinessId(gate.principal, q.businessId || null);
     if (!scope.ok) return response(scope.status, { success: false, error: scope.error });
     const businessId = scope.businessId;
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+
 
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_KEY;

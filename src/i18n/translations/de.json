@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Campingplatz",
   "reg_establishment_resort": "Resort",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Selbstversorger-Unterkunft"
+  "reg_establishment_self_catering": "Selbstversorger-Unterkunft",
+  "reg_recurring_consent_heading": "Einwilligung in wiederkehrende Abonnementzahlungen",
+  "reg_recurring_consent_terms": "Ich ermächtige die Aemara Group (FastCheckIn), die ausgewählte Abonnementgebühr nach Ablauf meiner 14-tägigen kostenlosen Testphase automatisch abzubuchen. Die Testphase beginnt um 00:00 Uhr südafrikanischer Zeit am Tag nach der Genehmigung meines Antrags. Danach wird die Gebühr entsprechend dem gewählten Abrechnungsintervall monatlich oder jährlich berechnet, bis ich kündige.",
+  "reg_recurring_consent_fee": "Die aktuelle Abonnementgebühr beträgt R{amount} pro {period} und wird in ZAR berechnet. Während der Kartenvalidierung und der kostenlosen Testphase fällt keine Abonnementgebühr an. Sie können jederzeit vor der nächsten geplanten Abbuchung in den Abrechnungseinstellungen kündigen.",
+  "reg_recurring_consent_checkbox": "Ich habe diese Bedingungen für wiederkehrende Zahlungen gelesen und stimme ihnen ausdrücklich zu. Ich ermächtige FastCheckIn, meine gespeicherte Karte entsprechend zu belasten.",
+  "reg_recurring_consent_required": "Bitte bestätigen Sie Ihre Zustimmung zu wiederkehrenden Zahlungen, bevor Sie fortfahren.",
+  "reg_recurring_period_month": "Monat",
+  "reg_recurring_period_year": "Jahr"
 }

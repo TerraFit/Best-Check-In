@@ -1,4 +1,5 @@
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -30,6 +31,8 @@ export const handler = async (event) => {
   const tenant = resolveTenant(authResult.principal, q.businessId);
   if (!tenant.ok) return authFailure(tenant);
   const businessId = tenant.businessId;
+  const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+  if (subscriptionDenied) return createResponse(subscriptionDenied.statusCode, subscriptionDenied.body);
   const dateFrom = q.dateFrom || q.startDate || null;
   const dateTo = q.dateTo || q.endDate || null;
 

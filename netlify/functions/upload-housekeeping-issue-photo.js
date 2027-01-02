@@ -1,10 +1,12 @@
-const crypto = require('crypto');
-const { authenticateHousekeepingServiceLive, resolveBusinessId } = require('./_housekeepingServiceAuth.cjs');
+import crypto from 'node:crypto';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { authenticateHousekeepingServiceLive, resolveBusinessId } = housekeepingServiceAuth;
 
 function decode(dataUrl) { const match = String(dataUrl || '').match(/^data:([A-Za-z0-9/+.-]+);base64,(.+)$/); return match ? { mimeType: match[1], buffer: Buffer.from(match[2], 'base64') } : null; }
 function ext(mime) { if (mime.includes('png')) return 'png'; if (mime.includes('webp')) return 'webp'; return 'jpg'; }
 
-exports.handler = async (event) => {
+export const handler = async (event) => {
   const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };
@@ -14,6 +16,9 @@ exports.handler = async (event) => {
     const body = JSON.parse(event.body || '{}');
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return { statusCode: scope.status, headers, body: JSON.stringify({ success: false, error: scope.error }) };
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const decoded = decode(body.image);
     if (!decoded) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'A base64 image is required' }) };
     if (decoded.buffer.length > 4 * 1024 * 1024) return { statusCode: 400, headers, body: JSON.stringify({ success: false, error: 'Photo must be under 4MB after compression' }) };

@@ -1,7 +1,10 @@
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { phoneDigitVariants } = require('./_housekeepingServiceAuth.cjs');
-exports.handler = async (event) => {
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import housekeepingServiceAuth from './_housekeepingServiceAuth.cjs';
+
+const { phoneDigitVariants } = housekeepingServiceAuth;
+
+export const handler = async (event) => {
   const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' };
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method Not Allowed' }) };

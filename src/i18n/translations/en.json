@@ -1336,5 +1336,12 @@
   "reg_establishment_campsite": "Campsite",
   "reg_establishment_resort": "Resort",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Self-Catering"
+  "reg_establishment_self_catering": "Self-Catering",
+  "reg_recurring_consent_heading": "Recurring subscription authorisation",
+  "reg_recurring_consent_terms": "I authorise Aemara Group (FastCheckIn) to charge the selected subscription fee automatically after my 14-day free trial. The trial starts at 00:00 South African time on the day after my application is approved. After the trial, the fee will be charged monthly or annually, according to the billing cycle selected, until I cancel.",
+  "reg_recurring_consent_fee": "The current subscription fee is R{amount} per {period}, charged in ZAR. No subscription fee is charged during card validation or the free trial. You can cancel at any time before the next scheduled charge in Billing settings.",
+  "reg_recurring_consent_checkbox": "I have read and expressly agree to these recurring payment terms and authorise FastCheckIn to debit my saved card accordingly.",
+  "reg_recurring_consent_required": "Please confirm your recurring payment authorisation before continuing.",
+  "reg_recurring_period_month": "month",
+  "reg_recurring_period_year": "year"
 }

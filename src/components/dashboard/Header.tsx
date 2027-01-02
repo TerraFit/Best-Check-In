@@ -145,6 +145,7 @@ export function Header({
           businessName={business.trading_name || ''}
           businessLogo={business.logo_url}
           businessPhone={business.phone}
+          useHtmlPosterDownload
           onClose={() => setShowQRModal(false)}
         />
       )}

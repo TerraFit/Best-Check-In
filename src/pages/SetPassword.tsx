@@ -3,8 +3,22 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo';
 
 export default function SetPassword() {
-  const { token } = useParams<{ token: string }>();
+  const { token: routeToken } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const [token] = useState(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const value = routeToken || fragment.get('token') || url.searchParams.get('token') || '';
+    if (value) {
+      // Strip bearer credentials from the address bar and current history entry.
+      url.searchParams.delete('token');
+      url.hash = '';
+      const cleanPathname = routeToken ? url.pathname.replace(/\/set-password\/[^/]+$/, '/set-password') : url.pathname;
+      const cleanPath = `${cleanPathname}${url.search}`;
+      window.history.replaceState({}, document.title, cleanPath);
+    }
+    return value;
+  });
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -17,7 +31,11 @@ export default function SetPassword() {
     // Verify token is valid
     const verifyToken = async () => {
       try {
-        const response = await fetch(`/.netlify/functions/verify-setup-token?token=${token}`);
+        const response = await fetch('/.netlify/functions/verify-application-setup-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token })
+        });
         const data = await response.json();
         if (!data.valid) {
           setValidToken(false);
@@ -31,19 +49,31 @@ export default function SetPassword() {
     
     if (token) {
       verifyToken();
+    } else {
+      setValidToken(false);
+      setError('This setup link is invalid or has expired');
     }
   }, [token]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
-    if (password !== confirmPassword) {
+    // Read the submitted DOM values rather than relying only on React state.
+    // Browser autofill and password managers can populate controlled inputs
+    // without dispatching the input/change events that update component state.
+    const formData = new FormData(e.currentTarget);
+    const submittedPassword = String(formData.get('password') ?? password);
+    const submittedConfirmPassword = String(formData.get('confirm-password') ?? confirmPassword);
+    setPassword(submittedPassword);
+    setConfirmPassword(submittedConfirmPassword);
+
+    if (submittedPassword !== submittedConfirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (password.length < 8) {
+    if (submittedPassword.length < 8) {
       setError('Password must be at least 8 characters');
       return;
     }
@@ -54,7 +84,7 @@ export default function SetPassword() {
       const response = await fetch('/.netlify/functions/set-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password })
+        body: JSON.stringify({ token, password: submittedPassword })
       });
 
       const data = await response.json();

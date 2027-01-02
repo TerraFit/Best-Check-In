@@ -3,6 +3,17 @@ import crypto from 'node:crypto';
 const supabaseUrl = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const supabaseKey = () => process.env.SUPABASE_SERVICE_KEY;
 
+const getSupabaseProjectRef = () => {
+  try {
+    const hostname = new URL(supabaseUrl()).hostname;
+    return hostname.endsWith('.supabase.co')
+      ? hostname.slice(0, -'.supabase.co'.length)
+      : 'non-standard-host';
+  } catch {
+    return 'unavailable';
+  }
+};
+
 const supabaseHeaders = () => ({
   apikey: supabaseKey(),
   Authorization: `Bearer ${supabaseKey()}`,
@@ -87,12 +98,23 @@ export const handler = async function(event) {
     // newer supabase-js realtime-js versions. This endpoint only needs
     // PostgREST, so use the HTTPS REST API directly.
     stage = 'business-lookup';
+    const supabaseProjectRef = getSupabaseProjectRef();
     let businessRows;
     try {
       businessRows = await supabaseRest(
         `businesses?select=id%2Ctrading_name%2Cemail&email=ilike.${encodeURIComponent(normalizedEmail)}&limit=1`
       );
+      console.info('Business password reset runtime diagnostic:', {
+        supabaseProjectRef,
+        businessesLookup: 'success',
+        matchingRows: Array.isArray(businessRows) ? businessRows.length : 0
+      });
     } catch (error) {
+      console.error('Business password reset runtime diagnostic:', {
+        supabaseProjectRef,
+        businessesLookup: 'error',
+        status: error?.status || null
+      });
       console.error('Business password reset lookup failed:', {
         stage,
         status: error?.status,

@@ -1,5 +1,6 @@
 // netlify/functions/get-booking-details.js
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { authenticateRequest, requireBusinessPermission, requirePlatformPermission, resolveTenant, authFailure } = auth;
 
@@ -45,8 +46,12 @@ export const handler = async function(event) {
     const booking = Array.isArray(data) ? data[0] : null;
     if (!booking) return { statusCode: 404, headers, body: JSON.stringify({ error: 'Booking not found' }) };
 
-    const scope = resolveTenant(principal, booking.business_id);
-    if (!scope.ok) return authFailure(scope, headers);
+    if (!isPlatform) {
+      const scope = resolveTenant(principal, booking.business_id);
+      if (!scope.ok) return authFailure(scope, headers);
+      const subscriptionDenied = await assertSubscriptionAccess(booking.business_id, 'guest_details');
+      if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
+    }
 
     let foodRestrictions = null;
     try {

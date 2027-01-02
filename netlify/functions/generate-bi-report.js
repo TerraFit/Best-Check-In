@@ -4,6 +4,7 @@
  */
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const headersJson = {
   'Content-Type': 'application/json',
@@ -38,6 +39,8 @@ export const handler = async (event) => {
     const tenant = resolveTenant(actor.principal, q.businessId);
     if (!tenant.ok) return authFailure(tenant, headersJson);
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'analytics');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers: headersJson, body: JSON.stringify(subscriptionDenied.body) };
 
     const { buildAnalyticsSummary, fetchBusiness, resolveBusinessPlan } = await import('./lib/analytics/pipeline.js');
     const { assertBiReportAllowed } = await import('./lib/analytics/packageGates.js');

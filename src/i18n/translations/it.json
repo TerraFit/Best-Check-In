@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Campeggio",
   "reg_establishment_resort": "Resort",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Alloggio con angolo cottura"
+  "reg_establishment_self_catering": "Alloggio con angolo cottura",
+  "reg_recurring_consent_heading": "Autorizzazione ai pagamenti ricorrenti dell’abbonamento",
+  "reg_recurring_consent_terms": "Autorizzo Aemara Group (FastCheckIn) ad addebitare automaticamente il costo dell’abbonamento selezionato al termine della mia prova gratuita di 14 giorni. La prova inizia alle 00:00, ora sudafricana, il giorno successivo all’approvazione della mia richiesta. Successivamente, il costo sarà addebitato mensilmente o annualmente, in base al ciclo di fatturazione scelto, fino alla cancellazione.",
+  "reg_recurring_consent_fee": "Il costo attuale dell’abbonamento è di R{amount} al {period}, addebitato in ZAR. Non viene addebitato alcun costo durante la convalida della carta o la prova gratuita. È possibile annullare in qualsiasi momento prima del prossimo addebito programmato dalle impostazioni di fatturazione.",
+  "reg_recurring_consent_checkbox": "Ho letto e accetto espressamente queste condizioni di pagamento ricorrente e autorizzo FastCheckIn ad addebitare di conseguenza la carta salvata.",
+  "reg_recurring_consent_required": "Conferma l’autorizzazione ai pagamenti ricorrenti prima di continuare.",
+  "reg_recurring_period_month": "mese",
+  "reg_recurring_period_year": "anno"
 }

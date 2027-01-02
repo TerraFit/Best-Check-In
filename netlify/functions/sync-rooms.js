@@ -4,6 +4,7 @@
 // Auth: Bearer JWT required; businessId must match token business_id (tenant isolation)
 
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -40,6 +41,8 @@ export const handler = async (event) => {
     const tenant = resolveTenant(actor.principal, requestedBusinessId);
     if (!tenant.ok) return authFailure(tenant, headers);
     const businessId = tenant.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'room_management');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     const target = Number(totalRooms);
     if (!Number.isInteger(target) || target < 0) {

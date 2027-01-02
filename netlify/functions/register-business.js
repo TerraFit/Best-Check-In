@@ -1,5 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
-import { Resend } from 'resend';
+import crypto from 'node:crypto';
+import { isIP } from 'node:net';
+import { getPlanPricing, normalizePlanId } from './lib/packages.js';
+import { getRegistrationConsentTerms } from './lib/registration-consent-terms.js';
 
 // ============================================================
 // HELPER FUNCTIONS
@@ -135,6 +138,58 @@ export const handler = async (event) => {
       };
     }
 
+    const rawPlanId = String(business.plan || 'starter').toLowerCase().trim();
+    const planId = normalizePlanId(rawPlanId);
+    if (!['starter', 'growth', 'pro', 'business', 'enterprise'].includes(rawPlanId)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please select a valid subscription package.' }) };
+    }
+    const roomCount = Number(business.total_rooms);
+    if (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > 10000) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please provide a valid room capacity.' }) };
+    }
+    const rawBillingCycle = String(business.billing_cycle || 'monthly').toLowerCase();
+    if (!['monthly', 'annual', 'yearly'].includes(rawBillingCycle)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please select a valid billing cycle.' }) };
+    }
+    const billingCycle = ['annual', 'yearly'].includes(rawBillingCycle) ? 'yearly' : 'monthly';
+    if (business.registration_consent_accepted !== true) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'The Waiver / Agreement / Subscription consent is required.' }) };
+    }
+    const recurringPricing = getPlanPricing(planId, billingCycle, roomCount);
+    if (!recurringPricing || (!recurringPricing.contactSales && (!Number.isFinite(Number(recurringPricing.amount)) || Number(recurringPricing.amount) <= 0))) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Selected subscription pricing is not available.' }) };
+    }
+    const requestHeaders = event.headers || {};
+    const recurringConsentAt = new Date().toISOString();
+    const rawConsentIp = event.requestContext?.identity?.sourceIp
+      || requestHeaders['x-nf-client-connection-ip']
+      || requestHeaders['X-Nf-Client-Connection-Ip']
+      || null;
+    const recurringConsentIp = typeof rawConsentIp === 'string' && isIP(rawConsentIp.trim()) ? rawConsentIp.trim() : null;
+    const recurringConsentUserAgent = String(requestHeaders['user-agent'] || requestHeaders['User-Agent'] || '').slice(0, 1000) || null;
+    const consentVersion = '2026-12-11-v1';
+    let consentTerms;
+    try {
+      // Never trust legal text supplied by the browser. Resolve the exact
+      // versioned wording from the repository's approved locale catalogue.
+      consentTerms = getRegistrationConsentTerms(business.consent_language);
+    } catch (error) {
+      console.error('[register-business] Canonical consent terms unavailable:', error?.message || error);
+      return { statusCode: 503, headers, body: JSON.stringify({ error: 'Registration consent terms are temporarily unavailable. Please try again later.' }) };
+    }
+    if (!recurringConsentIp || !recurringConsentUserAgent) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Consent evidence could not be recorded. Please refresh the registration page and try again.' }) };
+    }
+    const consentTermsSnapshot = {
+      version: consentVersion,
+      locale: consentTerms.locale,
+      checkbox_label: 'Waiver / Agreement / Subscription',
+      checkbox_text: 'I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.',
+      waiver: consentTerms.waiver,
+      recurring_billing: consentTerms.recurring_billing
+    };
+    const consentTermsHash = crypto.createHash('sha256').update(JSON.stringify(consentTermsSnapshot)).digest('hex');
+
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
@@ -174,9 +229,9 @@ export const handler = async (event) => {
     // GENERATE IDs AND TOKENS
     // ============================================================
     const businessId = uuidv4();
-    const setupToken = uuidv4();
-    const tokenExpiry = new Date();
-    tokenExpiry.setHours(tokenExpiry.getHours() + 48);
+    const registrationToken = uuidv4();
+    const registrationTokenHash = crypto.createHash('sha256').update(registrationToken).digest('hex');
+    const tokenExpiry = new Date(Date.now() + 48 * 60 * 60 * 1000);
 
     // ============================================================
     // CREATE PHYSICAL ADDRESS
@@ -210,9 +265,6 @@ export const handler = async (event) => {
     // ============================================================
     // CREATE BUSINESS RECORD (REST)
     // ============================================================
-    const trialEnd = new Date();
-    trialEnd.setDate(trialEnd.getDate() + 14);
-
     const businessData = {
       id: businessId,
       business_number: `REG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -235,12 +287,28 @@ export const handler = async (event) => {
       subscription_tier: business.plan || 'starter',
       current_plan: business.plan || 'starter',
       max_rooms: business.max_rooms || 10,
-      billing_cycle: business.billing_cycle || 'monthly',
+      billing_cycle: billingCycle,
+      auto_renew_enabled: !recurringPricing.contactSales,
+      recurring_consent_at: recurringConsentAt,
+      recurring_consent_ip: recurringConsentIp,
+      recurring_consent_user_agent: recurringConsentUserAgent,
+      recurring_consent_version: consentVersion,
+      recurring_consent_amount_minor_units: recurringPricing.contactSales ? null : Math.round(Number(recurringPricing.amount) * 100),
+      recurring_consent_currency: recurringPricing.currency || 'ZAR',
+      subscription_cancelled_at: null,
+      subscription_cancellation_reason: null,
+      payment_restricted_at: null,
       payment_method: 'pending',
       payment_status: 'pending',
+      registration_payment_status: 'pending_card',
+      registration_payment_intent_id: null,
+      registration_card_verified_at: null,
       status: 'pending',
       password_hash: null,
-      trial_end: trialEnd.toISOString(),
+      subscription_status: 'pending_approval',
+      trial_start: null,
+      trial_end: null,
+      trial_scheduled_start: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
@@ -270,56 +338,56 @@ export const handler = async (event) => {
 
     console.log('✅ Business record created:', businessId);
 
-    // ============================================================
-    // SAVE SETUP TOKEN (REST)
-    // ============================================================
-    const setupLink = `https://fastcheckin.co.za/set-password/${setupToken}`;
-    
-    const tokenResponse = await fetch(`${supabaseUrl}/rest/v1/setup_tokens`, {
+    // Store an immutable server-stamped record of both semantic acceptances.
+    // The amount and currency come from the server-side pricing engine.
+    const consentResponse = await fetch(`${supabaseUrl}/rest/v1/registration_consent_records`, {
       method: 'POST',
-      headers: {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`,
-        'Content-Type': 'application/json'
-      },
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
       body: JSON.stringify([{
-        token: setupToken,
         business_id: businessId,
-        email: business.email,
-        expires_at: tokenExpiry.toISOString()
+        consent_version: consentVersion,
+        accepted_at: recurringConsentAt,
+        accepted_ip: recurringConsentIp,
+        user_agent: recurringConsentUserAgent,
+        plan_id: planId,
+        billing_cycle: billingCycle,
+        amount_minor_units: recurringPricing.contactSales ? null : Math.round(Number(recurringPricing.amount) * 100),
+        currency: recurringPricing.currency || 'ZAR',
+        pricing_status: recurringPricing.contactSales ? 'quotation_required' : 'fixed',
+        agreement_accepted: true,
+        recurring_billing_accepted: true,
+        checkbox_label: consentTermsSnapshot.checkbox_label,
+        checkbox_text: consentTermsSnapshot.checkbox_text,
+        terms_snapshot: consentTermsSnapshot,
+        terms_sha256: consentTermsHash
       }])
+    });
+    if (!consentResponse.ok) {
+      console.error('Registration consent evidence save error:', await consentResponse.text());
+      await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}`, {
+        method: 'DELETE', headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` }
+      }).catch(() => undefined);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Could not securely record your registration consent. Please try again.' }) };
+    }
+
+    // Save only a hash of the short-lived applicant token. The token
+    // authorizes card setup and application follow-up, never dashboard access.
+    const tokenResponse = await fetch(`${supabaseUrl}/rest/v1/registration_application_tokens`, {
+      method: 'POST',
+      headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify([{ token_hash: registrationTokenHash, business_id: businessId, expires_at: tokenExpiry.toISOString() }])
     });
 
     if (!tokenResponse.ok) {
-      console.error('Token save error:', await tokenResponse.text());
-    } else {
-      console.log('✅ Setup token saved');
+      console.error('Registration token save error:', await tokenResponse.text());
+      await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}`, {
+        method: 'DELETE', headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` }
+      }).catch(() => undefined);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Could not prepare secure card setup. Please try again.' }) };
     }
 
-    // ============================================================
-    // SEND SETUP EMAIL
-    // ============================================================
-    let emailSent = false;
-    if (process.env.RESEND_API_KEY) {
-      try {
-        const resend = new Resend(process.env.RESEND_API_KEY);
-        
-        await resend.emails.send({
-          from: 'FastCheckin <noreply@fastcheckin.co.za>',
-          to: [business.email],
-          subject: `Complete Your FastCheckin Registration - ${business.trading_name}`,
-          html: generateWelcomeEmail(business.trading_name, setupLink)
-        });
-        
-        console.log('✅ Setup email sent to:', business.email);
-        emailSent = true;
-      } catch (emailError) {
-        console.error('❌ Email error:', emailError);
-        // Don't fail registration if email fails
-      }
-    } else {
-      console.warn('⚠️ RESEND_API_KEY not configured');
-    }
+    // Card validation is completed directly in the registration flow.
+    // Do not email a second link asking the applicant to repeat that step.
 
     // ============================================================
     // RETURN SUCCESS RESPONSE
@@ -330,11 +398,8 @@ export const handler = async (event) => {
       body: JSON.stringify({
         success: true,
         businessId: businessId,
-        setupLink: setupLink,
-        emailSent: emailSent,
-        message: emailSent 
-          ? 'Registration submitted successfully. Please check your email to complete setup.'
-          : 'Registration submitted. You will receive setup instructions via email shortly.'
+        registrationToken,
+        message: 'Application created. Continue with secure card validation to submit it for review.'
       })
     };
 

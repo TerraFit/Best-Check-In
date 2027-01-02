@@ -3,7 +3,7 @@
 // file is no longer required as a module (avoids HandlerNotFound under type:module + esbuild).
 // Exports a valid handler so Netlify does not report handler undefined if this path is scanned.
 
-exports.handler = async () => {
+export const handler = async () => {
   return {
     statusCode: 404,
     headers: {

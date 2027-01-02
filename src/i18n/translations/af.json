@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "Kampeerterrein",
   "reg_establishment_resort": "Oord",
   "reg_establishment_lodge": "Lodge",
-  "reg_establishment_self_catering": "Selfsorg"
+  "reg_establishment_self_catering": "Selfsorg",
+  "reg_recurring_consent_heading": "Magtiging vir herhalende intekeningbetalings",
+  "reg_recurring_consent_terms": "Ek magtig Aemara Group (FastCheckIn) om die gekose intekenfooi outomaties te debiteer nadat my gratis proeftydperk van 14 dae geëindig het. Die proeftydperk begin om 00:00 Suid-Afrikaanse tyd op die dag nadat my aansoek goedgekeur is. Daarna sal die fooi maandeliks of jaarliks, volgens die gekose faktureringsiklus, gehef word totdat ek kanselleer.",
+  "reg_recurring_consent_fee": "Die huidige intekenfooi is R{amount} per {period}, gehef in ZAR. Geen intekenfooi word tydens kaartvalidering of die gratis proeftydperk gehef nie. Jy kan enige tyd voor die volgende geskeduleerde debiet in Fakturering-instellings kanselleer.",
+  "reg_recurring_consent_checkbox": "Ek het hierdie bepalings vir herhalende betalings gelees en stem uitdruklik daartoe in, en magtig FastCheckIn om my gestoorde kaart dienooreenkomstig te debiteer.",
+  "reg_recurring_consent_required": "Bevestig asseblief jou magtiging vir herhalende betalings voordat jy voortgaan.",
+  "reg_recurring_period_month": "maand",
+  "reg_recurring_period_year": "jaar"
 }

@@ -1,6 +1,7 @@
 // netlify/functions/get-guest-details.js
 // Guest details are sensitive tenant-scoped data and require authoritative server authorization.
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, requireBusinessPermission, resolveTenant, authFailure } = auth;
 
@@ -22,6 +23,8 @@ export const handler = async (event) => {
     const scope = resolveTenant(authResult.principal, requestedBusinessId || null);
     if (!scope.ok) return authFailure(scope, headers);
     const businessId = scope.businessId;
+    const subscriptionDenied = await assertSubscriptionAccess(businessId, 'guest_details');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
     if (!supabaseUrl || !supabaseKey) return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server configuration error' }) };

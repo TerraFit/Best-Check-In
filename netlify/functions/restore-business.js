@@ -1,7 +1,9 @@
-const { createClient } = require('@supabase/supabase-js');
-const { requireSuperAdmin, authFailure } = require('./_superAdminAuth.cjs');
+import { createClient } from '@supabase/supabase-js';
+import superAdminAuth from './_superAdminAuth.cjs';
 
-exports.handler = async function(event) {
+const { requireSuperAdmin, authFailure } = superAdminAuth;
+
+export const handler = async function(event) {
   const headers = {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',

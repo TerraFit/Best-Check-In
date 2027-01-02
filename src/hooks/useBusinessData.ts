@@ -116,6 +116,7 @@ export function useBusinessData(activeTab: string, currentPage: number, pageSize
     loadingBookingsRef.current = true; setRefreshing(true);
     try {
       let url = `/.netlify/functions/get-business-bookings?businessId=${encodeURIComponent(businessId)}`;
+      if (activeTab === 'overview') url += '&view=overview';
       url += activeTab === 'reports' ? '&limit=10000&page=1' : `&limit=${pageSize}&page=${currentPage}`;
       url += '&includeFacets=true';
       if (activeTab === 'reports' || activeTab === 'checkins') {

@@ -1335,5 +1335,12 @@
   "reg_establishment_campsite": "موقع تخييم",
   "reg_establishment_resort": "منتجع",
   "reg_establishment_lodge": "نُزل",
-  "reg_establishment_self_catering": "إقامة ذاتية الخدمة"
+  "reg_establishment_self_catering": "إقامة ذاتية الخدمة",
+  "reg_recurring_consent_heading": "تفويض رسوم الاشتراك المتكررة",
+  "reg_recurring_consent_terms": "أفوّض Aemara Group (FastCheckIn) بخصم رسوم الاشتراك المحددة تلقائياً بعد انتهاء الفترة التجريبية المجانية لمدة 14 يوماً. تبدأ الفترة التجريبية في الساعة 00:00 بتوقيت جنوب أفريقيا في اليوم التالي للموافقة على طلبي. بعد ذلك، تُخصم الرسوم شهرياً أو سنوياً وفق دورة الفوترة المحددة، إلى أن ألغي الاشتراك.",
+  "reg_recurring_consent_fee": "رسوم الاشتراك الحالية هي R{amount} لكل {period}، ويتم الخصم بعملة ZAR. لن تُفرض رسوم اشتراك أثناء التحقق من البطاقة أو خلال الفترة التجريبية المجانية. يمكنك الإلغاء في أي وقت قبل موعد الخصم التالي من إعدادات الفوترة.",
+  "reg_recurring_consent_checkbox": "قرأت شروط الدفع المتكرر هذه وأوافق عليها صراحةً، وأفوّض FastCheckIn بخصم المبلغ من بطاقتي المحفوظة وفقاً لذلك.",
+  "reg_recurring_consent_required": "يرجى تأكيد موافقتك على الدفعات المتكررة قبل المتابعة.",
+  "reg_recurring_period_month": "شهر",
+  "reg_recurring_period_year": "سنة"
 }

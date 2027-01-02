@@ -1,6 +1,7 @@
 // netlify/functions/update-business-settings.js
 import { createClient } from '@supabase/supabase-js';
 import auth from './_auth.cjs';
+import { assertSubscriptionAccess } from './lib/subscriptionAccess.js';
 
 const { requireBusinessActor, resolveTenant, requireBusinessPermission, authFailure } = auth;
 
@@ -26,6 +27,8 @@ export const handler = async (event) => {
     const { businessId, marketing_consent_enabled } = JSON.parse(event.body || '{}');
     const tenant = resolveTenant(authentication.principal, businessId);
     if (!tenant.ok) return authFailure(tenant, headers);
+    const subscriptionDenied = await assertSubscriptionAccess(tenant.businessId, 'settings');
+    if (subscriptionDenied) return { statusCode: subscriptionDenied.statusCode, headers, body: JSON.stringify(subscriptionDenied.body) };
 
     if (typeof marketing_consent_enabled !== 'boolean') {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'marketing_consent_enabled must be a boolean' }) };

@@ -24,6 +24,9 @@ export async function handler(event) {
 
     const scope = resolveBusinessId(gate.principal, body.businessId || null);
     if (!scope.ok) return response(scope.status, headers, { success: false, error: scope.error });
+    const { assertSubscriptionAccess } = await import('./lib/subscriptionAccess.js');
+    const subscriptionDenied = await assertSubscriptionAccess(scope.businessId, 'housekeeping');
+    if (subscriptionDenied) return response(subscriptionDenied.statusCode, headers, subscriptionDenied.body);
     const required = ['sessionId', 'taskId', 'roomId', 'checklistItemId', 'checklistItemLabel', 'category', 'issueType'];
     const missing = required.find((key) => !body[key]);
     if (missing) return response(400, headers, { success: false, error: `${missing} is required` });
