@@ -26,7 +26,7 @@ export const handler = async (event) => {
     const serviceKey = process.env.SUPABASE_SERVICE_KEY;
     if (!supabaseUrl || !serviceKey) throw new Error('Server configuration error');
 
-    const params = new URLSearchParams({ id: `eq.${tenant.businessId}`, select: 'id,trading_name,status,service_paused', limit: '1' });
+    const params = new URLSearchParams({ id: `eq.${tenant.businessId}`, select: 'id,registered_name,legal_name,trading_name,status,service_paused', limit: '1' });
     const response = await fetch(`${supabaseUrl}/rest/v1/businesses?${params}`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: 'application/json' }
     });
@@ -39,7 +39,7 @@ export const handler = async (event) => {
     }
 
     const html = await buildApplicationQrPosterHtml({
-      businessName: business.trading_name || 'Your property',
+      businessName: business.registered_name || business.legal_name || business.trading_name,
       businessId: business.id
     });
     return {
