@@ -444,6 +444,10 @@ export default function BusinessRegistration() {
         email: emailValue,
         confirmEmail: confirmEmailValue
       }));
+      if (selectedPlanId === 'enterprise') {
+        setEnterpriseInquiryOpen(true);
+        return;
+      }
       setPhase(2);
       setTimeout(() => {
         document.getElementById('registration-form')?.scrollIntoView({ behavior: 'smooth' });
@@ -994,7 +998,7 @@ export default function BusinessRegistration() {
                   <div><label className="block text-sm font-medium text-stone-300 mb-1">{t('login_mobile_phone')} *</label><input type="tel" value={businessData.mobilePhone} onChange={(e) => setBusinessData({ ...businessData, mobilePhone: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required /></div>
                   <div className="md:col-span-2"><label className="block text-sm font-medium text-stone-300 mb-1">{t('reg_website_url')}</label><input type="url" value={businessData.website} onChange={(e) => setBusinessData({ ...businessData, website: e.target.value })} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" placeholder="https://example.com" /></div>
                 </div>
-                <div className="mt-8 flex justify-end"><button type="submit" className="px-6 py-2 bg-amber-500 text-stone-900 rounded-lg font-semibold hover:bg-amber-600">{t('common_next')} →</button></div>
+                <div className="mt-8 flex justify-end"><button type="submit" className="px-6 py-2 bg-amber-500 text-stone-900 rounded-lg font-semibold hover:bg-amber-600">{selectedPlanId === 'enterprise' ? 'Continue to Enterprise enquiry →' : `${t('common_next')} →`}</button></div>
               </form>
             )}
 
@@ -1087,7 +1091,16 @@ export default function BusinessRegistration() {
           </div>
         )}
       </div>
-      <PricingComingSoonModal open={enterpriseInquiryOpen} onClose={() => setEnterpriseInquiryOpen(false)} />
+      <PricingComingSoonModal
+        open={enterpriseInquiryOpen}
+        onClose={() => setEnterpriseInquiryOpen(false)}
+        initialValues={{
+          companyName: businessData.tradingName,
+          email: businessData.email,
+          telephone: businessData.mobilePhone,
+          address: [businessData.physicalStreet, businessData.physicalCity, businessData.physicalProvince, businessData.physicalCountry].filter(Boolean).join(', ')
+        }}
+      />
     </div>
   );
 }
