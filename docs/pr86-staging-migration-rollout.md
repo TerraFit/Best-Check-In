@@ -1,66 +1,64 @@
-# PR #86 — Staging database migration rollout
+# PR #86 — Staging database migration status
 
-**Read-only staging inspection:** 11 December 2026  
-**Project:** FastCheckIn staging Supabase project  
-**Important:** No migration was applied during this audit. This document is a rollout plan, not an instruction to run a blanket `supabase db push`.
+**Last verified:** 2 January 2027  
+**Project:** FastCheckIn-Staging (tvduhoqjrntdvbnggehz)  
+**Environment:** Staging only. Production has not been changed.
 
-## What the staging database currently reports
+## Current Staging migration history
 
-The migration history includes:
+Read-only inspection of the Staging migration history on 2 January 2027 found the following relevant applied migrations:
 
-- `20261104115616` — `registration_review_workflow`
-- `20261105072754` — `registration_email_audit`
+| Staging version | Recorded migration name | Corresponding PR #86 migration |
+|---|---|---|
+| 20261129082213 | applicant_dashboard_access_pr86 | 20261124120000_applicant_dashboard_access.sql |
+| 20261129082317 | registration_review_workflow_pr86 | 20261104100000_registration_review_workflow.sql |
+| 20261129082320 | registration_email_audit_pr86 | 20261104190000_registration_email_audit.sql |
+| 20261208133152 | recurring_billing_consent_cancellation_idempotency | Exact version match |
+| 20261230081646 | registration_consent_and_setup_token_rotation | 20261211120000_registration_consent_and_setup_token_rotation.sql |
+| 20270101115807 | registration_confirmation_email_idempotency | 20270101120000_registration_confirmation_email_idempotency.sql |
+| 20270102053622 | approval_requires_active_billing_consent | 20270102053622_approval_requires_active_billing_consent.sql |
 
-The PR branch contains corresponding migration files named:
+The Staging schema contains the expected applicant setup-token and consent tables, and the required recurring-billing/cancellation columns. The older branch migration filenames do not all match the versions recorded by Staging. Do not reapply those older migrations or repair their history by guessing; their schema changes are already present under the versions above.
 
-- `20261104100000_registration_review_workflow.sql`
-- `20261104190000_registration_email_audit.sql`
+## Latest incremental migration applied
 
-Those version IDs do not match the versions recorded in Staging. The inspected schema does contain `registration_application_tokens` and its email-audit columns, so the corresponding schema work appears to have been applied under the recorded versions. Do not apply the branch files as new migrations or alter migration history until the deployed SQL is compared and the discrepancy is reconciled deliberately.
+The Staging approval RPC originally rechecked pending status, Peach card validation and outstanding applicant review requests, but did not recheck whether recurring billing had been cancelled after card validation.
 
-The following migrations are not present in the inspected Staging migration history, and their associated schema was absent at inspection time:
+The new migration 20270102053622_approval_requires_active_billing_consent.sql updates approve_business_if_review_clear to reject approval when either:
 
-1. `20261124120000_applicant_dashboard_access.sql`
-   - Creates the private `business_account_setup_tokens` table.
-   - Adds the atomic one-time password setup RPC.
-   - Adds `businesses.registration_confirmation_sent_at`.
-2. `20261208133152_recurring_billing_consent_cancellation_idempotency.sql`
-   - Adds recurring-consent and cancellation fields to `businesses`.
-   - Adds idempotency/retry fields to `subscription_payment_attempts`.
-   - Adds retry-processing fields to `peach_webhook_events`.
-   - Preserves existing customers' original 30-day recovery deadlines; it does not extend them.
-3. `20261211120000_registration_consent_and_setup_token_rotation.sql`
-   - Creates append-only `registration_consent_records`.
-   - Adds the transactional `issue_business_account_setup_token` RPC, which invalidates prior unused tokens and inserts the replacement under a per-business row lock.
-   - Adds `approve_business_if_review_clear` and a review-request insert trigger. Both approval and new review requests serialize on the business row, preventing approval from racing a newly opened information request.
-4. `20270101120000_registration_confirmation_email_idempotency.sql`
-   - Adds an atomic claim for the single post-validation application-confirmation email, preventing concurrent Peach return/poll requests from sending duplicates.
-   - The claim is released for confirmed pre-send/provider rejection failures. Ambiguous network outcomes remain locked for manual reconciliation rather than risking a duplicate send.
+- auto_renew_enabled is not true; or
+- subscription_cancelled_at is populated.
 
-## Safe rollout sequence
+It raises RECURRING_CONSENT_CANCELLED. The SuperAdmin approval handler performs the same pre-check and maps the RPC error to HTTP 409. The database check remains authoritative and is performed while the business row is locked, so a cancellation cannot race approval.
 
-1. Take and verify a Staging backup/snapshot.
-2. Compare the deployed SQL for `20261104115616` and `20261105072754` with the two corresponding PR migration files. Reconcile the version mismatch using the actual recorded migration history; do not fabricate a version or blindly edit timestamps.
-3. Confirm that the schema objects created by the first two registration migrations match the PR's expectations, including review-request tables, private document storage configuration, and registration-token email audit columns.
-4. Apply and verify `20261124120000_applicant_dashboard_access.sql`.
-5. Apply and verify `20261208133152_recurring_billing_consent_cancellation_idempotency.sql`.
-6. Apply and verify `20261211120000_registration_consent_and_setup_token_rotation.sql`.
-7. Apply and verify `20270101120000_registration_confirmation_email_idempotency.sql`.
-8. Run the registration, password setup, approval, Peach sandbox, recurring webhook, retry, cancellation, and trial lifecycle tests against Staging. Do not use Production Peach credentials for this validation.
+**Staging verification:** a temporary pending business row with a verified mandate but cancelled recurring billing was passed to the RPC inside a test transaction. The RPC rejected it with RECURRING_CONSENT_CANCELLED as intended, and the temporary row was removed. No existing business records were modified.
 
-Do not apply these migrations to Production until Staging verification is complete and Production rollout is separately approved.
+## Application and billing behaviour
 
-## Unresolved recovery-period wording discrepancy
+- Starter, Growth, Pro and Business applicants proceed to Peach card validation after registration.
+- Enterprise is enquiry-only through the secure availability enquiry form. It does not create a pending business application, recurring-billing consent record or Peach card intent.
+- A business owner may disable recurring billing while an application is pending.
+- A pending application whose recurring billing has been cancelled cannot be approved until fresh billing consent and card validation are recorded.
+- The approval handler and the atomic approval RPC both enforce this rule.
+- Cancellation disables automatic renewal; a payment already submitted to Peach may still complete.
+- The 30-day restricted-access recovery policy remains unchanged.
 
-The initial recovery policy is **30 days**, aligned with PR #84. PR #86 code, tests, migration comments, and customer-facing wording must preserve that period. The migration must not extend existing customers' recovery deadlines. A possible 60-day extension is a future conversion experiment and must be implemented only after reviewing recovery and conversion data; it is not part of this rollout.
+## Remaining Staging validation
 
-## Application/database contract
+The following work is still required before PR #86 can be considered ready to merge:
 
-- `registration_consent_records` is server-write-only through the service role. It records both agreement/waiver acceptance and recurring-billing consent from the single required registration checkbox, with server timestamp, IP, user agent, plan, billing cycle, server-calculated amount/currency, consent version, and the accepted terms snapshot/hash.
-- The consent table grants the service role only SELECT and INSERT; application code cannot update, delete, or truncate consent evidence.
-- Enterprise is currently enquiry-only through the secure availability enquiry form. It does not create a pending business application or recurring-billing consent record, and it never enters Peach card validation. A future fixed-price Enterprise registration flow must obtain fresh, explicit recurring-billing consent and a validated mandate before approval.
-- Setup-token issuance uses `issue_business_account_setup_token`; password setup continues to consume the token atomically through `set_business_password_with_application_token`.
-- Administrator approval uses `approve_business_if_review_clear`; a trigger locks and validates the pending business row before a new applicant review request can be inserted.
-- Registration card-validation, applicant review, and password-setup flows carry bearer tokens in URL fragments where applicable. The frontend strips the token from the address bar and sends it to the relevant function in a POST body.
-- Starter, Growth, Pro and Business applicants are taken directly from registration to Peach card validation. Enterprise applicants are directed to the availability enquiry form and do not create an application. No separate card-validation request email is sent; the only registration email is the branded application confirmation after Peach verifies the card.
-- A business owner may disable recurring billing while an application is pending. Such an application cannot be approved until fresh billing consent and card validation are recorded; the cancellation is enforced both in the approval handler and the atomic approval RPC.
+1. Complete a full Peach Sandbox end-to-end registration using only sandbox credentials.
+2. Verify the single post-validation confirmation email, its HTML A4 poster attachment and one-time password-setup link.
+3. Verify applicant sign-in while pending, SuperAdmin review requests, applicant responses, and approval.
+4. Verify trial start/end dates and the recurring-billing lifecycle, including cancellation and webhook retries.
+5. Test the actual business-dashboard QR poster download in the browser and print it at A4 / 100% scale.
+6. Test the confirmation email and HTML attachment in Gmail, Outlook and a mobile mail client.
+
+Do not configure live Peach credentials on Deploy Preview or Staging. Do not apply migrations to Production or deploy to Production as part of this work.
+
+## Migration safety notes
+
+- The Staging migrations listed above are already applied. Do not re-run them.
+- The incremental approval guard migration is additive and only replaces the existing approval RPC; it does not alter or delete business data.
+- No Staging or Production migration history should be manually repaired unless a separate comparison proves a specific version mismatch needs correction.
+- Production remains untouched.
