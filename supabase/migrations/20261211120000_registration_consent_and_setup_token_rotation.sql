@@ -127,6 +127,10 @@ begin
      or v_business.payment_mandate_id is null then
     raise exception 'CARD_VALIDATION_REQUIRED';
   end if;
+  if v_business.auto_renew_enabled is distinct from true
+     or v_business.subscription_cancelled_at is not null then
+    raise exception 'RECURRING_CONSENT_CANCELLED';
+  end if;
   if exists (
     select 1
     from public.business_application_review_requests
