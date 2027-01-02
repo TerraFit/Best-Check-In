@@ -91,7 +91,7 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       html: email.html,
       text: email.text,
       attachments: [{
-        filename: 'fastcheckin-logo.png',
+        filename: 'fastcheckin-brand-header.webp',
         content: FASTCHECKIN_BRAND_HEADER_BYTES.toString('base64'),
         contentType: 'image/webp',
         contentId: 'fastcheckin-logo'
