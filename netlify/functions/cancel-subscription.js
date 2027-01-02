@@ -52,7 +52,9 @@ export const handler = async (event) => {
     )).json();
     const business = businesses?.[0];
     if (!business) return reply(404, { error: 'Business not found' });
-    if (business.status !== 'approved') return reply(409, { error: 'Only an approved business subscription can be cancelled.' });
+    if (!['approved', 'pending'].includes(String(business.status || '').toLowerCase())) {
+      return reply(409, { error: 'Only an active or pending business subscription can be cancelled.' });
+    }
     if (business.subscription_status === 'complimentary') return reply(409, { error: 'Complimentary access does not have an automatic subscription charge.' });
 
     if (business.auto_renew_enabled !== true || business.subscription_cancelled_at) {
@@ -84,17 +86,22 @@ export const handler = async (event) => {
       return reply(409, { error: 'The subscription changed before cancellation could be recorded. Refresh and try again.' });
     }
 
-    const effectiveAt = ['checkin_only', 'past_due', 'restricted'].includes(String(business.subscription_status || '').toLowerCase())
+    const pendingApplication = String(business.status || '').toLowerCase() === 'pending';
+    const effectiveAt = pendingApplication
       ? now
-      : (business.subscription_status === 'trial' || business.subscription_status === 'trialing')
-        ? business.trial_end
-        : business.payment_due_date || business.next_billing_date || null;
+      : ['checkin_only', 'past_due', 'restricted'].includes(String(business.subscription_status || '').toLowerCase())
+        ? now
+        : (business.subscription_status === 'trial' || business.subscription_status === 'trialing')
+          ? business.trial_end
+          : business.payment_due_date || business.next_billing_date || null;
 
     return reply(200, {
       success: true,
       cancelledAt: now,
       effectiveAt,
-      message: 'Automatic renewal has been cancelled. No future scheduled subscription charge will be submitted. A payment already submitted to Peach may still complete. Current access continues until the end of the current trial or paid period; the 30-day restricted-access period begins then.',
+      message: pendingApplication
+        ? 'Automatic renewal has been disabled for your pending application. No future subscription charge will be submitted. Your application remains under review; contact FastCheckIn if you also want to withdraw the application. A payment already submitted to Peach may still complete.'
+        : 'Automatic renewal has been cancelled. No future scheduled subscription charge will be submitted. A payment already submitted to Peach may still complete. Current access continues until the end of the current trial or paid period; the 30-day restricted-access period begins then.',
     });
   } catch (error) {
     console.error('[cancel-subscription] Error:', error?.message || error);
