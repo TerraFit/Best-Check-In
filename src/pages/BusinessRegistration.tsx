@@ -187,12 +187,19 @@ export default function BusinessRegistration() {
   const [showRoomError, setShowRoomError] = useState(false);
   const [enterpriseInquiryOpen, setEnterpriseInquiryOpen] = useState(false);
   
-  // Get selected plan data
-  const selectedPlanBase = pricingPlans.find(p => p.id === selectedPlanId);
+  // Enterprise is enquiry-only until portfolio management is available; do not
+  // route those applicants into the fixed-price card validation workflow.
+  const selectedPlanBase = selectedPlanId === 'enterprise'
+    ? PACKAGES.enterprise
+    : pricingPlans.find(p => p.id === selectedPlanId);
   const selectedPlan = selectedPlanBase ? {
     ...selectedPlanBase,
-    priceMonthly: calculateSubscriptionMonthlyPrice(Math.max(roomsCount, selectedPlanBase.minRooms), selectedPlanBase.id),
-    priceYearly: calculateSubscriptionAnnualPrice(Math.max(roomsCount, selectedPlanBase.minRooms), selectedPlanBase.id),
+    priceMonthly: selectedPlanId === 'enterprise'
+      ? calculateEnterprisePortfolioMonthlyPrice(roomsCount, propertyCount)
+      : calculateSubscriptionMonthlyPrice(Math.max(roomsCount, selectedPlanBase.minRooms), selectedPlanBase.id),
+    priceYearly: selectedPlanId === 'enterprise'
+      ? calculateEnterprisePortfolioMonthlyPrice(roomsCount, propertyCount) * 11
+      : calculateSubscriptionAnnualPrice(Math.max(roomsCount, selectedPlanBase.minRooms), selectedPlanBase.id),
   } : undefined;
   
   // Determine recommended plan based on room count
@@ -478,6 +485,13 @@ export default function BusinessRegistration() {
       return;
     }
     
+    if (selectedPlanId === 'enterprise') {
+      // Enterprise is currently handled as an enquiry, not a live subscription.
+      // Do not create a pending business, consent record, or Peach card intent.
+      setEnterpriseInquiryOpen(true);
+      return;
+    }
+
     if (!registrationConsentAccepted) {
       alert('Please accept the Waiver / Agreement / Subscription terms before submitting your application.');
       return;
@@ -1029,13 +1043,20 @@ export default function BusinessRegistration() {
                     </p>
                   )}
                 </div>
-                <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600">
-                  <h3 className="font-semibold text-white mb-3">Waiver / Agreement / Subscription</h3>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input type="checkbox" required checked={registrationConsentAccepted} onChange={(e) => setRegistrationConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
-                    <span className="text-stone-300 text-sm">I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.</span>
-                  </label>
-                </div>
+                {selectedPlan?.contactSales ? (
+                  <div className="mb-6 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4">
+                    <h3 className="font-semibold text-white mb-2">Enterprise enquiry</h3>
+                    <p className="text-sm text-stone-200">Enterprise is currently available by enquiry only. Continuing will open a secure enquiry form; it will not create an application, validate a card, or enable recurring billing.</p>
+                  </div>
+                ) : (
+                  <div className="mb-6 p-4 bg-stone-700/30 rounded-lg border border-stone-600">
+                    <h3 className="font-semibold text-white mb-3">Waiver / Agreement / Subscription</h3>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" required checked={registrationConsentAccepted} onChange={(e) => setRegistrationConsentAccepted(e.target.checked)} className="mt-1 w-4 h-4 rounded border-stone-600 bg-stone-700" />
+                      <span className="text-stone-300 text-sm">I accept the full registration agreement and waiver, and consent to recurring subscription billing in accordance with the selected subscription plan and its applicable terms.</span>
+                    </label>
+                  </div>
+                )}
                 <div className="bg-stone-700/20 rounded-lg p-4 mb-6">
                   <h3 className="font-semibold text-white mb-2">{t('login_application_summary')}</h3>
                   <div className="grid grid-cols-2 gap-2 text-sm text-stone-400">
