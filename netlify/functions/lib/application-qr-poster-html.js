@@ -37,7 +37,7 @@ export async function buildApplicationQrPosterHtml({ businessName, businessId })
 
   const businessText = /(<text x="297\.64" y="280" font-size=")36(" font-weight="700" fill="#132B45" )>Deltabox<\/text>/;
   if (!businessText.test(html)) throw new Error('The supplied poster template business-name element was not found');
-  html = html.replace(businessText, `$1${fontSize}$2${sizeAttribute}>${escapedName}</text>`);
+  html = html.replace(businessText, (_match, prefix, suffix) => `${prefix}${fontSize}${suffix}${sizeAttribute}>${escapedName}</text>`);
 
   const qrPath = buildQrPath(businessId);
   const qrElement = /(<path transform="translate\(170 368\) scale\(5\.688888888888889\)" d=")[^"]*("\/>)/;
