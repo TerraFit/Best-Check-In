@@ -35,8 +35,8 @@ export function buildApplicationConfirmationEmail({
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f4f6;padding:28px 12px">
     <tr><td align="center">
       <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#fff;border-radius:16px;overflow:hidden">
-        <tr><td style="padding:22px 30px;background:#fff;text-align:left">
-          <img src="cid:${logoCid}" width="190" alt="FastCheckIn" style="display:block;width:190px;max-width:100%;height:auto;border:0">
+        <tr><td style="padding:22px 30px;background:#F26B21;text-align:center">
+          <img src="cid:${logoCid}" width="230" alt="FastCheckIn — Hospitality, Connected" style="display:block;width:230px;max-width:100%;height:auto;margin:0 auto;border:0">
         </td></tr>
         <tr><td>
           <img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=82" width="600" alt="A welcoming hotel resort with a swimming pool" style="display:block;width:100%;max-width:600px;height:auto;border:0">
