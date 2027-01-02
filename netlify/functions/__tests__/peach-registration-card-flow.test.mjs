@@ -414,10 +414,18 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
           sendCount += 1;
           assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
           assert.ok(message.html.includes('cid:fastcheckin-logo'));
-          assert.equal(message.attachments.length, 1);
-          assert.equal(message.attachments[0].filename, 'fastcheckin-logo.png');
+          assert.match(message.html, /Example Lodge/);
+          assert.doesNotMatch(message.html, /Example Lodge Holdings \(Pty\) Ltd/);
+          assert.equal(message.attachments.length, 2);
+          assert.equal(message.attachments[0].filename, 'fastcheckin-brand-header.webp');
           assert.equal(message.attachments[0].contentId, 'fastcheckin-logo');
-          assert.equal(message.attachments[0].contentType, 'image/png');
+          assert.equal(message.attachments[0].contentType, 'image/webp');
+          assert.equal(message.attachments[1].filename, 'FastCheckIn-Guest-Check-in-Poster-A4.html');
+          assert.equal(message.attachments[1].contentType, 'text/html; charset=utf-8');
+          const posterHtml = Buffer.from(message.attachments[1].content, 'base64').toString('utf8');
+          assert.match(posterHtml, /FastCheckIn poster - Example Lodge/);
+          assert.doesNotMatch(posterHtml, /Example Lodge Holdings \(Pty\) Ltd/);
+          assert.match(posterHtml, /Powered by FastCheckIn/);
           assert.match(message.html, /Application submitted/);
           assert.match(message.html, /Open and print your A4 QR poster/);
           assert.match(message.html, /https:\/\/deploy-preview-86--fastcheckin\.netlify\.app\/.netlify\/functions\/business-qr-poster\?businessId=business-1/);
@@ -428,6 +436,8 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
     };
     const business = {
       id: 'business-1',
+      registered_name: 'Example Lodge Holdings (Pty) Ltd',
+      legal_name: 'Example Lodge Holdings (Pty) Ltd',
       trading_name: 'Example Lodge',
       email: 'inquiry@example.com',
       current_plan: 'starter',
