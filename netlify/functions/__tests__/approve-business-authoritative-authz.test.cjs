@@ -167,7 +167,7 @@ test('approve business: authorized approval uses the atomic RPC and preserves re
   });
   assert.equal(result.statusCode, 200);
   assert.equal(JSON.parse(result.body).success, true);
-  assert.match(calls[0].url, /id=eq\\.biz%2Fa/);
+  assert.match(calls[0].url, /id=eq\.biz%2Fa/);
   const rpcCall = calls.find(call => call.url.includes('/rpc/approve_business_if_review_clear'));
   assert.ok(rpcCall);
   assert.equal(JSON.parse(rpcCall.options.body).p_business_id, 'biz/a');
