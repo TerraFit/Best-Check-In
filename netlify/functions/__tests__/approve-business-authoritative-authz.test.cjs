@@ -59,12 +59,17 @@ const response = (status, body) => ({
   async text() { return typeof body === 'string' ? body : JSON.stringify(body); },
 });
 
-const pendingBusiness = { id: 'biz-a', status: 'pending', trading_name: 'Test Lodge', email: 'owner@example.com' };
+const pendingBusiness = {
+  id: 'biz-a', status: 'pending', trading_name: 'Test Lodge', email: 'owner@example.com',
+  registration_payment_status: 'verified', payment_mandate_id: 'mandate-test',
+  auto_renew_enabled: true, subscription_cancelled_at: null
+};
 
 function successfulFetch(url, options) {
-  if (options?.method === 'PATCH') return Promise.resolve(response(200, [{ ...pendingBusiness, status: 'approved' }]));
-  if (url.includes('/email_verifications')) return Promise.resolve(response(201, [{ id: 'verification-1' }]));
-  return Promise.resolve(response(200, [pendingBusiness]));
+  if (url.includes('/rest/v1/businesses?')) return Promise.resolve(response(200, [pendingBusiness]));
+  if (url.includes('/rest/v1/business_application_review_requests?')) return Promise.resolve(response(200, []));
+  if (url.includes('/rest/v1/rpc/approve_business_if_review_clear')) return Promise.resolve(response(200, [{ ...pendingBusiness, status: 'approved' }]));
+  return Promise.resolve(response(200, []));
 }
 
 test('approve business: anonymous request is rejected', async () => {
@@ -134,36 +139,60 @@ test('approve business: validation failure is sanitized', async () => {
 });
 
 test('approve business: update failure is sanitized', async () => {
-  let calls = 0;
   const result = await invoke({
     auth: superAdmin,
-    fetchImpl: async (url, options) => {
-      calls += 1;
-      if (calls === 1) return response(200, [pendingBusiness]);
-      if (url.includes('/email_verifications')) return response(201, []);
-      return response(500, 'SECRET update details');
+    fetchImpl: async (url) => {
+      if (url.includes('/rest/v1/businesses?')) return response(200, [pendingBusiness]);
+      if (url.includes('/rest/v1/business_application_review_requests?')) return response(200, []);
+      if (url.includes('/rest/v1/rpc/approve_business_if_review_clear')) return response(500, 'SECRET update details');
+      return response(200, []);
     },
   });
   assert.equal(result.statusCode, 500);
   assert.doesNotMatch(result.body, /SECRET update details/);
 });
 
-test('approve business: authorized approval uses encoded tenant target and preserves response shape', async () => {
+test('approve business: authorized approval uses the atomic RPC and preserves response shape', async () => {
   const calls = [];
   const result = await invoke({
     auth: superAdmin,
     body: JSON.stringify({ businessId: 'biz/a' }),
     fetchImpl: async (url, options) => {
       calls.push({ url, options });
-      if (options?.method === 'PATCH') return response(200, [{ id: 'biz/a', trading_name: 'Test Lodge', email: 'owner@example.com', status: 'approved' }]);
-      if (url.includes('/email_verifications')) return response(201, []);
-      return response(200, [{ ...pendingBusiness, id: 'biz/a' }]);
+      if (url.includes('/rest/v1/businesses?')) return response(200, [{ ...pendingBusiness, id: 'biz/a' }]);
+      if (url.includes('/rest/v1/business_application_review_requests?')) return response(200, []);
+      if (url.includes('/rest/v1/rpc/approve_business_if_review_clear')) return response(200, [{ ...pendingBusiness, id: 'biz/a', status: 'approved' }]);
+      return response(200, []);
     },
   });
   assert.equal(result.statusCode, 200);
   assert.equal(JSON.parse(result.body).success, true);
-  assert.match(calls[0].url, /id=eq\.biz%2Fa/);
-  assert.match(calls.find(call => call.options?.method === 'PATCH').url, /id=eq\.biz%2Fa/);
+  assert.match(calls[0].url, /id=eq\\.biz%2Fa/);
+  const rpcCall = calls.find(call => call.url.includes('/rpc/approve_business_if_review_clear'));
+  assert.ok(rpcCall);
+  assert.equal(JSON.parse(rpcCall.options.body).p_business_id, 'biz/a');
+});
+
+
+test('approve business: cancelled recurring billing blocks approval before the RPC', async () => {
+  let rpcCalled = false;
+  const result = await invoke({
+    auth: superAdmin,
+    fetchImpl: async (url) => {
+      if (url.includes('/rest/v1/businesses?')) {
+        return response(200, [{
+          ...pendingBusiness,
+          auto_renew_enabled: false,
+          subscription_cancelled_at: '2027-01-02T05:00:00.000Z'
+        }]);
+      }
+      if (url.includes('/rpc/approve_business_if_review_clear')) rpcCalled = true;
+      return response(200, []);
+    },
+  });
+  assert.equal(result.statusCode, 409);
+  assert.match(JSON.parse(result.body).error, /cancelled recurring billing/i);
+  assert.equal(rpcCalled, false);
 });
 
 test('approve business: wrong HTTP method is rejected', async () => {
