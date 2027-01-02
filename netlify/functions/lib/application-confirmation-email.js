@@ -76,7 +76,7 @@ export function buildApplicationConfirmationEmail({
             </td></tr>
           </table>
           <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#687782">This secure setup link expires in 7 days and can only be used once. If it expires, contact FastCheckIn support.</p>
-          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Your personalised guest check-in poster is ready. <a href='${safePosterUrl}' style='color:#c66a20;font-weight:bold'>Open and print your A4 QR poster</a>.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">We've attached your personalised A4 guest check-in poster as an HTML file. Open the attachment in a browser to print it or save it as a PDF. You can also <a href='${safePosterUrl}' style='color:#c66a20;font-weight:bold'>open your QR poster online</a>.</p>\n          <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#4b5563">Once your application is approved, we will email you confirmation and the instructions for getting started with live guest check-in.</p>
           <p style="margin:0;color:#172b3a;font-size:14px;font-weight:bold">FastCheckIn</p>
           <p style="margin:4px 0 0;font-size:13px"><a href="https://fastcheckin.co.za" style="color:#c66a20;text-decoration:none">fastcheckin.co.za</a></p>
         </td></tr>
