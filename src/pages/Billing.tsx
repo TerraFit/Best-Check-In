@@ -114,6 +114,7 @@ export default function Billing() {
     cancellationEffectiveAt?: string | null;
     recoveryDaysRemaining?: number | null;
     guestCheckInEnabled?: boolean;
+    applicationPending?: boolean;
   } | null>(null);
   const [cancelLoading, setCancelLoading] = useState(false);
 
@@ -165,7 +166,9 @@ export default function Billing() {
   const handleCancelSubscription = async () => {
     if (!businessId || cancelLoading) return;
     const confirmed = window.confirm(
-      'Cancel automatic renewal? Your current trial or paid period will continue until its end. After that, the 30-day restricted-access period begins. Guest check-in will remain available during those 30 days, then new check-ins will be paused. Your records will be retained. A payment already submitted to Peach may still complete.'
+      subscriptionStatus?.applicationPending
+        ? 'Disable recurring billing for this pending application? No future subscription charge will be submitted. Your application will remain under review, but approval will require fresh recurring-billing consent and card validation. A payment already submitted to Peach may still complete.'
+        : 'Cancel automatic renewal? Your current trial or paid period will continue until its end. After that, the 30-day restricted-access period begins. Guest check-in will remain available during those 30 days, then new check-ins will be paused. Your records will be retained. A payment already submitted to Peach may still complete.'
     );
     if (!confirmed) return;
 
