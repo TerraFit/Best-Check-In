@@ -3,7 +3,8 @@ import { Resend } from 'resend';
 import { getAppBaseUrl } from './lib/app-base-url.js';
 import { getPlanPricing, normalizePlanId } from './lib/packages.js';
 import { buildApplicationConfirmationEmail } from './lib/application-confirmation-email.js';
-import { fetchFastCheckInLogo } from './lib/application-qr-poster.js';
+import { FASTCHECKIN_BRAND_HEADER_BYTES } from './lib/application-qr-poster-assets.js';
+import { buildApplicationQrPosterHtml } from './lib/application-qr-poster-html.js';
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
@@ -56,7 +57,7 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
     }
 
     const setupUrl = `${getAppBaseUrl(event)}/set-password#token=${encodeURIComponent(setupToken)}`;
-    const businessName = String(business.trading_name || 'your business');
+    const businessName = String(business.registered_name || business.legal_name || business.trading_name || 'your business');
     const plan = String(business.current_plan || business.subscription_tier || 'selected package');
     const billingCycle = String(business.billing_cycle || 'monthly').toLowerCase();
     const isAnnual = billingCycle === 'annual' || billingCycle === 'yearly';
@@ -67,8 +68,9 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       : new Intl.NumberFormat('en-ZA', { style: 'currency', currency: pricing.currency || 'ZAR' }).format(pricing.amount) + (isAnnual ? ' per year' : ' per month');
 
     const appBaseUrl = getAppBaseUrl(event);
-    const logoBytes = await fetchFastCheckInLogo(`${appBaseUrl}/fastcheckin-logo.png`);
     const posterUrl = `${appBaseUrl}/.netlify/functions/business-qr-poster?businessId=${encodeURIComponent(business.id)}`;
+    // The dashboard and email attachment are generated from this one shared HTML source.
+    const posterHtml = await buildApplicationQrPosterHtml({ businessName, businessId: business.id });
 
     const email = buildApplicationConfirmationEmail({
       recipientEmail: business.email,
@@ -90,9 +92,13 @@ export const sendApplicationConfirmation = async ({ event, supabaseUrl, serviceK
       text: email.text,
       attachments: [{
         filename: 'fastcheckin-logo.png',
-        content: logoBytes.toString('base64'),
-        contentType: 'image/png',
+        content: FASTCHECKIN_BRAND_HEADER_BYTES.toString('base64'),
+        contentType: 'image/webp',
         contentId: 'fastcheckin-logo'
+      }, {
+        filename: 'FastCheckIn-Guest-Check-in-Poster-A4.html',
+        content: Buffer.from(posterHtml, 'utf8').toString('base64'),
+        contentType: 'text/html; charset=utf-8'
       }]
     });
     if (result?.error) {
@@ -185,7 +191,7 @@ export const handle = async (event, context) => {
     const businessId = tokenRows?.[0]?.business_id;
     if (!businessId) return reply(404, { error: 'Application not found or expired' });
 
-    const businessResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}&status=eq.pending&select=id,trading_name,email,current_plan,subscription_tier,billing_cycle,total_rooms,registration_confirmation_sent_at,registration_confirmation_email_status,registration_payment_intent_id,registration_payment_status,payment_customer_id&limit=1`, {
+    const businessResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodeURIComponent(businessId)}&status=eq.pending&select=id,registered_name,legal_name,trading_name,email,current_plan,subscription_tier,billing_cycle,total_rooms,registration_confirmation_sent_at,registration_confirmation_email_status,registration_payment_intent_id,registration_payment_status,payment_customer_id&limit=1`, {
       headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
     });
     if (!businessResponse.ok) throw new Error('Application lookup failed');
