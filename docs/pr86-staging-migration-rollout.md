@@ -31,7 +31,7 @@ The new migration 20270102053622_approval_requires_active_billing_consent.sql up
 
 It raises RECURRING_CONSENT_CANCELLED. The SuperAdmin approval handler performs the same pre-check and maps the RPC error to HTTP 409. The database check remains authoritative and is performed while the business row is locked, so a cancellation cannot race approval.
 
-**Staging verification:** a temporary pending business row with a verified mandate but cancelled recurring billing was passed to the RPC inside a test transaction. The RPC rejected it with RECURRING_CONSENT_CANCELLED as intended, and the temporary row was removed. No existing business records were modified.
+**Staging verification:** two temporary pending business rows were tested. A row with a verified mandate but cancelled recurring billing was rejected with RECURRING_CONSENT_CANCELLED. A second row with an active mandate and recurring consent was approved and entered trial as expected. Both temporary rows were removed; a follow-up count confirmed zero test rows remain. No existing business records were modified.
 
 ## Application and billing behaviour
 
