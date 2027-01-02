@@ -21,7 +21,7 @@ function buildQrPath(businessId) {
 export async function buildApplicationQrPosterHtml({ businessName, businessId }) {
   if (!businessId) throw new Error('A business ID is required');
   const name = String(businessName || '').trim();
-  if (!name) throw new Error('A registered business name is required');
+  if (!name) throw new Error('A guest-facing trading name is required');
 
   let html = await readFile(TEMPLATE_PATH, 'utf8');
   const escapedName = escapeHtml(name);
