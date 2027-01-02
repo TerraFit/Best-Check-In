@@ -145,7 +145,7 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
         {status.autoRenewEnabled === false && status.subscriptionCancelledAt && (
           <div className="p-3 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-700">
             {isPendingApplication
-              ? 'Automatic renewal is disabled for this pending application. It remains under review, but approval requires fresh recurring-billing consent and card validation.'
+              ? 'Automatic renewal is disabled for this pending application. It remains under review, but approval requires fresh recurring-billing consent and card validation. Contact FastCheckIn to resume the application.'
               : `Automatic renewal is cancelled. Current access continues until ${status.cancellationEffectiveAt ? new Date(status.cancellationEffectiveAt).toLocaleDateString('en-ZA') : 'the end of the current trial or paid period'}.`}
           </div>
         )}
