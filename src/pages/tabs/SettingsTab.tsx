@@ -81,7 +81,7 @@ export function SettingsTab(props: SettingsTabProps) {
       <div className="mt-8 pt-6 border-t border-gray-200">
         <h4 className="text-md font-semibold text-gray-900 mb-2">Guest check-in poster</h4>
         <p className="text-sm text-gray-600 mb-4">
-          Open your personalised A4 QR poster, then print it or save it as a PDF.
+          Download your personalised A4 QR poster as an HTML file. Open the file in a browser to print it or save it as a PDF.
         </p>
         {props.business?.status === 'approved' && props.business?.service_paused !== true ? (
           <button
@@ -105,8 +105,7 @@ export function SettingsTab(props: SettingsTabProps) {
                 const objectUrl = URL.createObjectURL(posterPage);
                 const link = document.createElement('a');
                 link.href = objectUrl;
-                link.target = '_blank';
-                link.rel = 'noopener';
+                link.download = 'FastCheckIn-Guest-Check-in-Poster-A4.html';
                 document.body.appendChild(link);
                 link.click();
                 link.remove();
@@ -119,7 +118,7 @@ export function SettingsTab(props: SettingsTabProps) {
             }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-medium transition-colors"
           >
-            {downloadingPoster ? 'Preparing poster…' : 'Open A4 QR poster'}
+            {downloadingPoster ? 'Preparing poster…' : 'Download A4 QR poster (HTML)'}
           </button>
         ) : (
           <p className="text-sm text-gray-500">The poster will be available once your business account is approved and active.</p>
