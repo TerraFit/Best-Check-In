@@ -9,9 +9,10 @@ interface Props {
   businessLogo?: string;
   businessPhone?: string;
   onClose: () => void;
+  useHtmlPosterDownload?: boolean;
 }
 
-export default function QRCodeModal({ businessId, businessName, businessLogo, businessPhone, onClose }: Props) {
+export default function QRCodeModal({ businessId, businessName, businessLogo, businessPhone, onClose, useHtmlPosterDownload = false }: Props) {
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -236,26 +237,44 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
   const downloadPoster = async () => {
     setDownloading(true);
     try {
+      if (useHtmlPosterDownload) {
+        const response = await fetch(`/.netlify/functions/download-business-qr-poster?businessId=${encodeURIComponent(businessId)}`, {
+          method: 'GET',
+          headers: getAuthHeader()
+        });
+        if (!response.ok) {
+          let message = 'Could not download the guest check-in poster.';
+          try {
+            const data = await response.json();
+            if (data?.error) message = data.error;
+          } catch { /* retain generic message */ }
+          throw new Error(message);
+        }
+        const html = await response.text();
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = 'FastCheckIn-Guest-Check-in-Poster-A4.html';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+        return;
+      }
+
       const canvas = document.createElement('canvas');
       canvas.width = A4_WIDTH;
       canvas.height = A4_HEIGHT;
       const ctx = canvas.getContext('2d');
-      
       if (!ctx) return;
-
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-
       const qrImg = await loadImage(qrCodeUrl);
-      
       const QR_SIZE = 320;
       const QR_X = (canvas.width - QR_SIZE) / 2;
       const QR_Y = 380;
-      
-      // Draw QR code
       ctx.drawImage(qrImg, QR_X, QR_Y, QR_SIZE, QR_SIZE);
-      
-      // Draw business logo if uploaded
       if (localLogo && logoDimensions.width > 0) {
         const logoImg = await loadImage(localLogo);
         const LOGO_X = (canvas.width - logoDimensions.width) / 2;
@@ -264,94 +283,61 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(logoImg, LOGO_X, LOGO_Y, logoDimensions.width, logoDimensions.height);
       }
-
       const welcomeTextY = localLogo ? 220 : 160;
       const businessNameY = localLogo ? 290 : 230;
-
-      // Welcome text
       ctx.font = '400 18px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#6b7280';
       ctx.textAlign = 'center';
       ctx.fillText('Welcome to', canvas.width / 2, welcomeTextY);
-
-      // Business name
       ctx.font = '700 42px "Playfair Display", Georgia, serif';
       ctx.fillStyle = '#111827';
       ctx.fillText(businessName, canvas.width / 2, businessNameY);
-
-      // {t('qr_scan_to_checkin')}
       ctx.font = '700 22px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#f97316';
       ctx.fillText(t('qr_scan_to_checkin'), canvas.width / 2, QR_Y - 40);
-
-      // Instruction line 1
       ctx.font = '400 16px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#374151';
       ctx.fillText(t('qr_camera_instruction'), canvas.width / 2, QR_Y + QR_SIZE + 50);
-
-      // Instruction line 2
       ctx.font = '400 13px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#9ca3af';
       ctx.fillText(t('qr_no_app'), canvas.width / 2, QR_Y + QR_SIZE + 80);
-
-      // ============================================================
-      // BRANDING SECTION - "{t('common_powered_by')}" + FastCheckin Logo (actual size)
-      // ============================================================
-      
       const fastcheckinLogo = await loadImage('/fastcheckin-logo.png');
-      
-      // Calculate logo dimensions preserving aspect ratio
       const maxLogoHeight = 24;
       const maxLogoWidth = 100;
       let logoWidth = fastcheckinLogo.width;
       let logoHeight = fastcheckinLogo.height;
-      
-      // Scale down if too large, preserving aspect ratio
       if (logoHeight > maxLogoHeight) {
         const ratio = maxLogoHeight / logoHeight;
-        logoWidth = logoWidth * ratio;
+        logoWidth *= ratio;
         logoHeight = maxLogoHeight;
       }
       if (logoWidth > maxLogoWidth) {
         const ratio = maxLogoWidth / logoWidth;
-        logoHeight = logoHeight * ratio;
+        logoHeight *= ratio;
         logoWidth = maxLogoWidth;
       }
-      
       const poweredByText = t('common_powered_by');
-      
       ctx.font = '400 12px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#9ca3af';
-      
       const textWidth = ctx.measureText(poweredByText).width;
       const gap = 8;
       const totalWidth = textWidth + gap + logoWidth;
       const startX = (canvas.width - totalWidth) / 2;
       const logoY = QR_Y + QR_SIZE + 110;
-      
-      // Draw "{t('common_powered_by')}" text
       ctx.fillText(poweredByText, startX, logoY + 7);
-      
-      // Draw logo at its natural size (preserving aspect ratio)
       ctx.drawImage(fastcheckinLogo, startX + textWidth + gap, logoY, logoWidth, logoHeight);
-      
-      // ============================================================
-      // WEBSITE URL - Centered below
-      // ============================================================
       ctx.font = '500 12px "Inter", system-ui, sans-serif';
       ctx.fillStyle = '#6b7280';
       const websiteText = 'www.fastcheckin.co.za';
       const websiteWidth = ctx.measureText(websiteText).width;
       ctx.fillText(websiteText, (canvas.width - websiteWidth) / 2, logoY + logoHeight + 25);
-
-      // Download the image
       const link = document.createElement('a');
-      link.download = `${businessName.toLowerCase().replace(/\s+/g, '-')}-checkin-poster.png`;
+      link.download = `${businessName.toLowerCase().replace(/\\s+/g, '-')}-checkin-poster.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     } catch (error) {
       console.error('Error generating poster:', error);
-      alert('Failed to generate poster. Please try again.');
+      alert(error instanceof Error ? error.message : 'Failed to generate poster. Please try again.');
     } finally {
       setDownloading(false);
     }
@@ -688,7 +674,7 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
               disabled={downloading}
               className="px-3 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {downloading ? 'Generating...' : 'Download Poster'}
+              {downloading ? 'Generating...' : useHtmlPosterDownload ? 'Download A4 QR poster (HTML)' : 'Download Poster'}
             </button>
             <button 
               onClick={printPoster} 
