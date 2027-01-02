@@ -409,7 +409,7 @@ export default function Billing() {
         {/* Subscription Status Card */}
         {businessId && (
           <div className="max-w-2xl mx-auto mb-8">
-            <SubscriptionStatus businessId={businessId} />
+            <SubscriptionStatus key={subscriptionStatus?.subscriptionCancelledAt || subscriptionStatus?.status || 'loading'} businessId={businessId} />
             {subscriptionStatus?.canCancel && (
               <div className="mt-4 text-center">
                 <button
