@@ -22,6 +22,8 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
   const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [posterHtml, setPosterHtml] = useState('');
+  const [posterHtmlError, setPosterHtmlError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -37,6 +39,23 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
     generateQR();
   }, [businessId]);
 
+  // Use the supplied A4 HTML template for the business-dashboard poster preview.
+  useEffect(() => {
+    if (!useHtmlPosterDownload) return;
+    let cancelled = false;
+    fetch(`/.netlify/functions/download-business-qr-poster?businessId=${encodeURIComponent(businessId)}`, { method: 'GET', headers: getAuthHeader() })
+      .then(async response => {
+        if (!response.ok) {
+          let message = 'Could not load the guest check-in poster.';
+          try { const data = await response.json(); if (data?.error) message = data.error; } catch { /* retain generic message */ }
+          throw new Error(message);
+        }
+        return response.text();
+      })
+      .then(html => { if (!cancelled) setPosterHtml(html); })
+      .catch(error => { if (!cancelled) setPosterHtmlError(error instanceof Error ? error.message : 'Could not load the guest check-in poster.'); });
+    return () => { cancelled = true; };
+  }, [businessId, useHtmlPosterDownload]);
   // Calculate business logo dimensions when logo changes
   useEffect(() => {
     if (localLogo) {
@@ -356,6 +375,16 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
   const printPoster = async () => {
     setDownloading(true);
     try {
+      if (useHtmlPosterDownload) {
+        if (!posterHtml) throw new Error(posterHtmlError || 'The A4 poster is still loading. Please try again.');
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) throw new Error('Please allow pop-ups to print the poster.');
+        printWindow.document.open();
+        printWindow.document.write(posterHtml);
+        printWindow.document.close();
+        printWindow.onload = () => { printWindow.focus(); printWindow.print(); };
+        return;
+      }
       const canvas = document.createElement('canvas');
       canvas.width = A4_WIDTH;
       canvas.height = A4_HEIGHT;
@@ -649,17 +678,15 @@ export default function QRCodeModal({ businessId, businessName, businessLogo, bu
           </div>
 
           <div className="bg-gray-100 rounded-lg p-6 mb-4 flex justify-center overflow-auto">
-            <canvas
-              ref={previewCanvasRef}
-              style={{
-                width: 'auto',
-                height: '70vh',
-                maxWidth: '100%',
-                objectFit: 'contain',
-                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
-                borderRadius: '8px'
-              }}
-            />
+            {useHtmlPosterDownload ? (
+              posterHtml ? (
+                <iframe title="A4 guest check-in poster preview" srcDoc={posterHtml} className="bg-white border-0 rounded-lg shadow-xl" style={{ width: '595px', height: '842px', maxWidth: '100%' }} />
+              ) : (
+                <p role={posterHtmlError ? 'alert' : 'status'} className={posterHtmlError ? 'text-sm text-red-600' : 'text-sm text-gray-500'}>{posterHtmlError || 'Preparing the A4 poster preview…'}</p>
+              )
+            ) : (
+              <canvas ref={previewCanvasRef} style={{ width: 'auto', height: '70vh', maxWidth: '100%', objectFit: 'contain', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)', borderRadius: '8px' }} />
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3">
