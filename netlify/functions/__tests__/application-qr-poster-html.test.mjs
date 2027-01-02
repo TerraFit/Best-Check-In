@@ -2,30 +2,46 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApplicationQrPosterHtml } from '../lib/application-qr-poster-html.js';
 
-test('renders the supplied A4 portrait poster layout with a logo, registered name, vector QR and full footer', async () => {
-  const businessId = '7417fcbb-7771-4d44-8c7f-ccef573fa24b';
-  const businessName = 'Jeffreys Bay Zebra Sanctuary Lodge & Bike Park Pty Ltd';
-  const html = await buildApplicationQrPosterHtml({ businessName, businessId });
-  assert.match(html, /@page\{size:A4 portrait;margin:0\}/);
-  assert.match(html, /width:210mm;height:297mm/);
-  assert.ok(html.includes(businessName));
-  assert.ok(html.includes('data:image/webp;base64,'));
-  assert.ok(!html.includes('fastcheckin-logo.png'));
-  assert.match(html, /FastCheckIn — Hospitality, Connected/);
-  assert.match(html, /SCAN TO CHECK IN/);
-  assert.match(html, /<svg class="qr"/);
-  assert.match(html, /No app required/);
+const businessId = '7417fcbb-7771-4d44-8c7f-ccef573fa24b';
+
+test('uses the supplied A4 template and preserves its branding and footer', async () => {
+  const html = await buildApplicationQrPosterHtml({
+    businessName: 'Deltabox',
+    businessId
+  });
+  assert.match(html, /@page\{size:A4;margin:0\}/);
+  assert.match(html, /viewBox="0 0 595\.28 841\.89"/);
+  assert.match(html, /data:image\/webp;base64,/);
   assert.match(html, /Powered by FastCheckIn/);
   assert.match(html, /www\.fastcheckin\.co\.za/);
-  assert.match(html, /white-space:nowrap;overflow:visible/);
-  assert.match(html, /font-family:Poppins,Arial,sans-serif/);
+  assert.match(html, /SCAN TO CHECK IN/);
+  assert.match(html, /Open your camera and point it at the QR code/);
+  assert.match(html, /FastCheckIn poster - Deltabox/);
+  assert.match(html, /errorCorrectionLevel/ === undefined ? /<path transform="translate\(170 368\)/ : /<path transform="translate\(170 368\)/);
 });
 
-test('escapes business names before inserting them into poster HTML', async () => {
-  const html = await buildApplicationQrPosterHtml({
-    businessName: '<img src=x onerror=alert(1)>',
-    businessId: '7417fcbb-7771-4d44-8c7f-ccef573fa24b'
+test('replaces the template QR artwork with business-specific QR data', async () => {
+  const first = await buildApplicationQrPosterHtml({ businessName: 'Deltabox', businessId });
+  const second = await buildApplicationQrPosterHtml({
+    businessName: 'Another Business',
+    businessId: '8417fcbb-7771-4d44-8c7f-ccef573fa24b'
   });
-  assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  assert.ok(!html.includes('<div class="business"><img'));
+  const qrPath = html => html.match(/<path transform="translate\(170 368\) scale\(5\.688888888888889\)" d="([^"]*)"\/>/)?.[1];
+  assert.ok(qrPath(first));
+  assert.ok(qrPath(second));
+  assert.notEqual(qrPath(first), qrPath(second));
+});
+
+test('escapes business names and shrinks long names to the 495-unit width', async () => {
+  const unsafe = await buildApplicationQrPosterHtml({
+    businessName: '<img src=x onerror=alert(1)>',
+    businessId
+  });
+  assert.ok(unsafe.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!unsafe.includes('><img src=x onerror=alert(1)>'));
+
+  const longName = 'A Very Long Registered Business Name That Must Fit Within The Poster Width';
+  const long = await buildApplicationQrPosterHtml({ businessName: longName, businessId });
+  assert.match(long, /font-size="(?:1[2-9]|2[0-9]|3[0-5])"/);
+  assert.ok(long.includes(longName));
 });
