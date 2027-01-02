@@ -42,7 +42,7 @@ export const handler = async function(event) {
     console.log(`📝 Processing approval for business ID: ${businessId}`);
     const encodedBusinessId = encodeURIComponent(String(businessId));
 
-    const fetchResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&select=id,trading_name,email,status,registration_payment_status,payment_mandate_id`, {
+    const fetchResponse = await fetch(`${supabaseUrl}/rest/v1/businesses?id=eq.${encodedBusinessId}&select=id,trading_name,email,status,registration_payment_status,payment_mandate_id,auto_renew_enabled,subscription_cancelled_at`, {
       headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
     });
 
@@ -66,6 +66,9 @@ export const handler = async function(event) {
     if (business.status !== 'pending') return { statusCode: 400, headers, body: JSON.stringify({ error: `Business cannot be approved from status: ${business.status}` }) };
     if (business.registration_payment_status !== 'verified' || !business.payment_mandate_id) {
       return { statusCode: 409, headers, body: JSON.stringify({ error: 'The applicant must complete Peach card validation before approval.' }) };
+    }
+    if (business.auto_renew_enabled !== true || business.subscription_cancelled_at) {
+      return { statusCode: 409, headers, body: JSON.stringify({ error: 'The applicant cancelled recurring billing. Fresh billing consent and card validation are required before approval.' }) };
     }
 
     const reviewResponse = await fetch(`${supabaseUrl}/rest/v1/business_application_review_requests?business_id=eq.${encodedBusinessId}&status=eq.awaiting_applicant&select=id&limit=1`, {
@@ -109,6 +112,9 @@ export const handler = async function(event) {
       console.error('Atomic business approval rejected:', updateResponse.status, errorText);
       if (/OUTSTANDING_REVIEW_REQUESTS/.test(errorText)) {
         return { statusCode: 409, headers, body: JSON.stringify({ error: 'The applicant must respond to all outstanding information requests before approval.' }) };
+      }
+      if (/RECURRING_CONSENT_CANCELLED/.test(errorText)) {
+        return { statusCode: 409, headers, body: JSON.stringify({ error: 'The applicant cancelled recurring billing. Fresh billing consent and card validation are required before approval.' }) };
       }
       if (/APPLICATION_NOT_PENDING|CARD_VALIDATION_REQUIRED/.test(errorText)) {
         return { statusCode: 409, headers, body: JSON.stringify({ error: 'This application is no longer eligible for approval. Refresh the pending applications list.' }) };
