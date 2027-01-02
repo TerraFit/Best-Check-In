@@ -7,14 +7,14 @@ export const handler=async event=>{
  try {
   const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_KEY;
   if(!url||!key) throw new Error('Server configuration error');
-  const params=new URLSearchParams({id:'eq.'+businessId,select:'id,registered_name,legal_name,trading_name',limit:'1'});
+  const params=new URLSearchParams({id:'eq.'+businessId,select:'id,trading_name',limit:'1'});
   const response=await fetch(url+'/rest/v1/businesses?'+params,{headers:{apikey:key,Authorization:'Bearer '+key,Accept:'application/json'}});
   if(!response.ok) throw new Error('Business profile could not be loaded');
   const business=(await response.json())?.[0];
   if(!business) return {statusCode:404,headers,body:'Business not found.'};
-  // The poster identifies the registered entity, not its trading/guest-facing name.
-  const businessName=business.registered_name||business.legal_name||business.trading_name;
-  if(!businessName) return {statusCode:422,headers,body:'The registered business name is missing from the business profile.'};
+  // Guest-facing posters must use the trading name guests recognise.
+  const businessName=business.trading_name;
+  if(!businessName) return {statusCode:422,headers,body:'A guest-facing trading name is required to generate this poster.'};
   const html=await buildApplicationQrPosterHtml({businessName,businessId});
   return {statusCode:200,headers,body:html};
  } catch(error) {console.error('[business-qr-poster] Failed to render poster:',error?.message||error);return {statusCode:500,headers,body:'Could not generate the guest check-in poster. Please try again.'};}
