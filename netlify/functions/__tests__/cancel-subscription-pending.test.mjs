@@ -18,7 +18,7 @@ test('business owner can disable recurring billing while the application is pend
   const token = jwt.sign({
     sub: 'owner-1',
     role: 'authenticated',
-    user_metadata: { business_id: 'business-1' }
+    business_id: 'business-1'
   }, secret, { issuer: 'fastcheckin', expiresIn: '5m' });
   let patched = null;
   global.fetch = async (url, options = {}) => {
