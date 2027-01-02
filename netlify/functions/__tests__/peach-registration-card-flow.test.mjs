@@ -427,7 +427,8 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
           assert.doesNotMatch(posterHtml, /Example Lodge Holdings \(Pty\) Ltd/);
           assert.match(posterHtml, /Powered by FastCheckIn/);
           assert.match(message.html, /Application submitted/);
-          assert.match(message.html, /Open and print your A4 QR poster/);
+          assert.match(message.html, /personalised A4 guest check-in poster as an HTML file/);
+          assert.match(message.html, /open your QR poster online/);
           assert.match(message.html, /https:\/\/deploy-preview-86--fastcheckin\.netlify\.app\/.netlify\/functions\/business-qr-poster\?businessId=business-1/);
           assert.match(message.text, /business-qr-poster\?businessId=business-1/);
           return { data: { id: 'resend-message-1' } };
