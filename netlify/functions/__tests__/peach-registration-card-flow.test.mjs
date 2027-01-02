@@ -414,6 +414,11 @@ test('concurrent confirmation attempts are atomically claimed and send only one 
           sendCount += 1;
           assert.equal(message.subject, 'Your FastCheckIn application has been submitted');
           assert.ok(message.html.includes('cid:fastcheckin-logo'));
+          assert.match(message.html, /<html lang="en" dir="ltr">/);
+          assert.match(message.html, /<div lang="en" dir="ltr"/);
+          assert.match(message.html, /<table lang="en" dir="ltr" role="presentation"/);
+          assert.match(message.html, /Visit FastCheckIn at www\.fastcheckin\.co\.za/);
+          assert.ok(!message.html.includes('\\n'));
           assert.match(message.html, /Example Lodge/);
           assert.doesNotMatch(message.html, /Example Lodge Holdings \(Pty\) Ltd/);
           assert.equal(message.attachments.length, 2);
