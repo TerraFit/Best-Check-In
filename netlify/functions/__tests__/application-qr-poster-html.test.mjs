@@ -17,6 +17,15 @@ test('uses the supplied A4 template and preserves its branding and footer', asyn
   assert.match(html, /<path transform="translate\(170 368\) scale\(5\.688888888888889\)" d="[^"]+"\/>/);
 });
 
+
+test('uses the guest-facing trading name rather than a legal entity name', async () => {
+  const tradingName = 'J-Bay Zebra Lodge';
+  const html = await buildApplicationQrPosterHtml({ businessName: tradingName, businessId });
+  assert.match(html, /FastCheckIn poster - J-Bay Zebra Lodge/);
+  assert.match(html, />J-Bay Zebra Lodge<\/text>/);
+  assert.doesNotMatch(html, /Jeffrey's Bay Zebra Lodge And Bike Park Pty Ltd/);
+});
+
 test('replaces the template QR artwork with business-specific QR data', async () => {
   const first = await buildApplicationQrPosterHtml({ businessName: 'Deltabox', businessId });
   const second = await buildApplicationQrPosterHtml({
