@@ -1,7 +1,8 @@
 import QRCode from 'qrcode';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
-const TEMPLATE_URL = new URL('../../../public/Deltabox-FastCheckIn-A4-poster.html', import.meta.url);
+const TEMPLATE_PATH = resolve(process.cwd(), 'public/Deltabox-FastCheckIn-A4-poster.html');
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function buildQrPath(businessId) {
@@ -22,7 +23,7 @@ export async function buildApplicationQrPosterHtml({ businessName, businessId })
   const name = String(businessName || '').trim();
   if (!name) throw new Error('A registered business name is required');
 
-  let html = await readFile(TEMPLATE_URL, 'utf8');
+  let html = await readFile(TEMPLATE_PATH, 'utf8');
   const escapedName = escapeHtml(name);
   const estimatedWidthAt36 = name.length * 0.62 * 36;
   const fontSize = Math.min(36, Math.max(12, 495 / Math.max(name.length * 0.62, 1)));
