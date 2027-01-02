@@ -8,7 +8,7 @@ test('uses the supplied A4 template and preserves its branding and footer', asyn
   const html = await buildApplicationQrPosterHtml({ businessName: 'Deltabox', businessId });
   assert.match(html, /@page\{size:A4;margin:0\}/);
   assert.match(html, /viewBox="0 0 595\.28 841\.89"/);
-  assert.match(html, /data:image\/webp;base64,/);
+  assert.match(html, /data:image\/png;base64,/);
   assert.match(html, /Powered by FastCheckIn/);
   assert.match(html, /www\.fastcheckin\.co\.za/);
   assert.match(html, /SCAN TO CHECK IN/);
