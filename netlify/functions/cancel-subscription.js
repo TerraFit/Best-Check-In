@@ -100,7 +100,7 @@ export const handler = async (event) => {
       cancelledAt: now,
       effectiveAt,
       message: pendingApplication
-        ? 'Automatic renewal has been disabled for your pending application. No future subscription charge will be submitted. Your application remains under review; contact FastCheckIn if you also want to withdraw the application. A payment already submitted to Peach may still complete.'
+        ? 'Automatic renewal has been disabled for your pending application. No future subscription charge will be submitted. Your application remains under review. Contact FastCheckIn if you want to resume with fresh billing consent and card validation, or if you also want to withdraw the application. A payment already submitted to Peach may still complete.'
         : 'Automatic renewal has been cancelled. No future scheduled subscription charge will be submitted. A payment already submitted to Peach may still complete. Current access continues until the end of the current trial or paid period; the 30-day restricted-access period begins then.',
     });
   } catch (error) {
