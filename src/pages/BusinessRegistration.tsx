@@ -1081,7 +1081,7 @@ export default function BusinessRegistration() {
                   <input type="text" value={captchaInput} onChange={(e) => setCaptchaInput(e.target.value.toUpperCase())} placeholder={t('login_enter_captcha')} className="w-full px-4 py-2 bg-stone-700 border border-stone-600 rounded-lg text-white" required />
                   <button type="button" onClick={generateCaptcha} className="text-sm text-amber-500 hover:text-amber-400 mt-2">{t('login_refresh_captcha')}</button>
                 </div>
-                <div className="mt-8 flex justify-between"><button type="button" onClick={() => setPhase(2)} className="px-6 py-2 bg-stone-700 text-white rounded-lg font-semibold hover:bg-stone-600">← {t('common_back')}</button><button type="submit" disabled={loading} className="px-8 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50">{loading ? t('common_processing') : `${t('login_submit_application')} →`}</button></div>
+                <div className="mt-8 flex justify-between"><button type="button" onClick={() => setPhase(2)} className="px-6 py-2 bg-stone-700 text-white rounded-lg font-semibold hover:bg-stone-600">← {t('common_back')}</button><button type="submit" disabled={loading} className="px-8 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50">{loading ? t('common_processing') : selectedPlanId === 'enterprise' ? 'Continue to Enterprise enquiry →' : `${t('login_submit_application')} →`}</button></div>
               </form>
             )}
           </div>
