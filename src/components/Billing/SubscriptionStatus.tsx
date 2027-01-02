@@ -18,6 +18,7 @@ interface StatusData {
   autoRenewEnabled?: boolean;
   subscriptionCancelledAt?: string | null;
   cancellationEffectiveAt?: string | null;
+  applicationPending?: boolean;
 }
 
 export default function SubscriptionStatus({ businessId }: SubscriptionStatusProps) {
@@ -58,6 +59,7 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
   const isExpired = status.status === 'expired';
   const isCheckinOnly = ['checkin_only', 'past_due'].includes(status.status);
   const isRestricted = status.status === 'restricted';
+  const isPendingApplication = status.applicationPending === true || status.status === 'pending_approval';
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -87,7 +89,8 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
             {isExpired && '⚠️ Expired'}
             {isCheckinOnly && '⚠️ Restricted access · check-in available'}
             {isRestricted && '⛔ Check-in paused'}
-            {!isComplimentary && !isOnTrial && !isExpired && !isCheckinOnly && !isRestricted && 'Active'}
+            {isPendingApplication && 'Pending approval'}
+            {!isPendingApplication && !isComplimentary && !isOnTrial && !isExpired && !isCheckinOnly && !isRestricted && 'Active'}
           </span>
         </div>
 
@@ -141,7 +144,9 @@ export default function SubscriptionStatus({ businessId }: SubscriptionStatusPro
 
         {status.autoRenewEnabled === false && status.subscriptionCancelledAt && (
           <div className="p-3 rounded-lg bg-gray-50 border border-gray-200 text-sm text-gray-700">
-            Automatic renewal is cancelled. Current access continues until {status.cancellationEffectiveAt ? new Date(status.cancellationEffectiveAt).toLocaleDateString('en-ZA') : 'the end of the current trial or paid period'}.
+            {isPendingApplication
+              ? 'Automatic renewal is disabled for this pending application. It remains under review, but approval requires fresh recurring-billing consent and card validation.'
+              : `Automatic renewal is cancelled. Current access continues until ${status.cancellationEffectiveAt ? new Date(status.cancellationEffectiveAt).toLocaleDateString('en-ZA') : 'the end of the current trial or paid period'}.`}
           </div>
         )}
 
